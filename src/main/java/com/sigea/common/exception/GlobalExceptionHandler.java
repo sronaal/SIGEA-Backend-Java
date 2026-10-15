@@ -1,0 +1,78 @@
+package com.sigea.common.exception;
+
+import java.time.Instant;
+import java.util.stream.Collectors;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import com.sigea.common.response.ApiError;
+
+/**
+ * Central error contract (Req 7): every handled failure becomes an {@link ApiError}. Extending
+ * {@link ResponseEntityExceptionHandler} keeps framework client errors at their true 4xx status.
+ */
+@RestControllerAdvice
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
+
+    public static final String VALIDATION_ERROR = "VALIDATION_ERROR";
+    public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+
+    private static final String VALIDATION_FALLBACK_MESSAGE = "Request validation failed.";
+    private static final String INTERNAL_ERROR_MESSAGE = "An unexpected error occurred. Please try again later.";
+
+    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return build(HttpStatus.BAD_REQUEST, VALIDATION_ERROR, validationMessage(exception), request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception exception, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        HttpStatus status = HttpStatus.resolve(statusCode.value());
+        return build(status != null ? status : HttpStatus.INTERNAL_SERVER_ERROR,
+                status != null ? status.name() : INTERNAL_ERROR,
+                status != null ? status.getReasonPhrase() : INTERNAL_ERROR_MESSAGE, request);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<Object> handleUnexpected(Exception exception, WebRequest request) {
+        log.error("Unhandled exception handling {}", request.getDescription(true), exception);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR, INTERNAL_ERROR, INTERNAL_ERROR_MESSAGE, request);
+    }
+
+    private String validationMessage(MethodArgumentNotValidException exception) {
+        String joined = exception.getBindingResult().getFieldErrors().stream()
+                .map(this::describeFieldError)
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining("; "));
+        return joined.isEmpty() ? VALIDATION_FALLBACK_MESSAGE : joined;
+    }
+
+    private String describeFieldError(FieldError fieldError) {
+        return fieldError.getField() + ": " + fieldError.getDefaultMessage();
+    }
+
+    private ResponseEntity<Object> build(HttpStatus status, String error, String message, WebRequest request) {
+        String uri = request instanceof ServletWebRequest servletRequest
+                ? servletRequest.getRequest().getRequestURI()
+                : request.getDescription(false);
+        return new ResponseEntity<>(new ApiError(Instant.now(), status.value(), error, message, uri), status);
+    }
+
+}
