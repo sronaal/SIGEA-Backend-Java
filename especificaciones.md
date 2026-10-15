@@ -30,7 +30,7 @@ El backend es responsable de la autenticación, autorización, validación de re
 | Tecnología | Uso |
 |---|---|
 | Java 21 | Lenguaje de programación |
-| Spring Boot 3.x | Framework principal |
+| Spring Boot 4.1.1 | Framework principal |
 | Spring Web | API REST |
 | Spring Security | Autenticación y autorización |
 | Spring Data JPA | Persistencia |
