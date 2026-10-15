@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -78,6 +80,13 @@ class GlobalExceptionHandlerTest {
         mockMvc.perform(post("/_fixture/boom"))
                 .andExpect(status().isMethodNotAllowed()).andExpect(jsonPath("$.status").value(405))
                 .andExpect(jsonPath("$.error").value("METHOD_NOT_ALLOWED")).andExpect(jsonPath("$.path").value("/_fixture/boom"));
+    }
+
+    @Test
+    void methodNotAllowedResponseKeepsFrameworkAllowHeader() throws Exception {
+        mockMvc.perform(post("/_fixture/boom"))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string(HttpHeaders.ALLOW, containsString("GET")));
     }
 
     @Test
