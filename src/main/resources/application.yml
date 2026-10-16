@@ -13,3 +13,16 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  jackson:
+    # Boot 4.1.1 ships Jackson 3, where WRITE_DATES_AS_TIMESTAMPS moved from
+    # SerializationFeature to DateTimeFeature; the Boot 3 key
+    # spring.jackson.serialization.write-dates-as-timestamps no longer binds.
+    datatype:
+      datetime:
+        write-dates-as-timestamps: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
