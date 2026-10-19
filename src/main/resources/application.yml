@@ -52,6 +52,13 @@ sigea:
     issuer: ${SIGEA_JWT_ISSUER:sigea}
     # Short-lived guardian session (15 minutes); there is no refresh token.
     expiration-ms: ${GUARDIAN_JWT_EXPIRATION_MS:900000}
+    # Session of the application (student or teacher), one hour long; there is no refresh token.
+    user-expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+  auth:
+    # Credential login policy: the failed attempts of an account are bounded.
+    max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
+    attempt-window-seconds: ${LOGIN_ATTEMPT_WINDOW_SECONDS:900}
+    min-password-length: ${LOGIN_MIN_PASSWORD_LENGTH:8}
   otp:
     length: 6
     ttl-seconds: 300

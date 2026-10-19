@@ -84,6 +84,81 @@ class JwtSecurityIT {
                 .andExpect(status().isAccepted());
     }
 
+    @Test
+    void thePublicLoginRouteDoesNotRequireAToken() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"correo\":\"no-es-un-correo\",\"password\":\"\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void aStudentTokenIsForbiddenOnATeacherRoute() throws Exception {
+        String token = applicationToken(7L, "STUDENT");
+
+        mockMvc.perform(get("/api/v1/teachers/me/assignments")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void aTeacherTokenIsForbiddenOnAStudentRoute() throws Exception {
+        String token = applicationToken(7L, "TEACHER");
+
+        mockMvc.perform(get("/api/v1/students/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.error").value("ACCESS_DENIED"));
+    }
+
+    @Test
+    void aGuardianTokenIsForbiddenOnTheApplicationRoutes() throws Exception {
+        String token = token(Instant.now(), Instant.now().plusSeconds(600), "GUARDIAN_READONLY");
+
+        mockMvc.perform(get("/api/v1/auth/me")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403));
+    }
+
+    /**
+     * The matcher order matters: the submission route belongs to the student and must be declared
+     * before the teacher wildcard, otherwise the student could never deliver an activity.
+     */
+    @Test
+    void aStudentTokenReachesTheSubmissionRoute() throws Exception {
+        String token = applicationToken(7L, "STUDENT");
+
+        mockMvc.perform(post("/api/v1/activities/1/submissions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void aTeacherTokenCannotReachTheSubmissionRoute() throws Exception {
+        String token = applicationToken(7L, "TEACHER");
+
+        mockMvc.perform(post("/api/v1/activities/1/submissions")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aRouteOfTheApplicationWithoutATokenIsUnauthorized() throws Exception {
+        mockMvc.perform(get("/api/v1/teachers/me/assignments"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.error").value("AUTHENTICATION_REQUIRED"));
+    }
+
     private String token(Instant issuedAt, Instant expiresAt, String scope) {
         JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer("sigea")
@@ -95,6 +170,19 @@ class JwtSecurityIT {
             claims.claim("scope", scope);
         }
         return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build()))
+                .getTokenValue();
+    }
+
+    /** A token of the application: the subject is the account id and the scope is the role. */
+    private String applicationToken(Long usuarioId, String scope) {
+        JwtClaimsSet claims = JwtClaimsSet.builder()
+                .issuer("sigea")
+                .subject(String.valueOf(usuarioId))
+                .issuedAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(600))
+                .claim("scope", scope)
+                .build();
+        return jwtEncoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
                 .getTokenValue();
     }
 

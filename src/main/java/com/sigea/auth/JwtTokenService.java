@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -27,16 +28,34 @@ public class JwtTokenService {
     /** Claim holding the guardian (acudiente) id the session is bound to. */
     public static final String GUARDIAN_ID_CLAIM = "gid";
 
+    /** The scope of a student session. */
+    public static final String STUDENT_SCOPE = "STUDENT";
+
+    /** The scope of a teacher session. */
+    public static final String TEACHER_SCOPE = "TEACHER";
+
+    /** Claim holding the student id; it only travels in a student session. */
+    public static final String STUDENT_ID_CLAIM = "sid";
+
     private final JwtEncoder jwtEncoder;
     private final String issuer;
     private final Duration expiration;
+    private final Duration userExpiration;
 
+    @Autowired
     public JwtTokenService(JwtEncoder jwtEncoder,
             @Value("${sigea.jwt.issuer:sigea}") String issuer,
-            @Value("${sigea.jwt.expiration-ms:900000}") long expirationMs) {
+            @Value("${sigea.jwt.expiration-ms:900000}") long expirationMs,
+            @Value("${sigea.jwt.user-expiration-ms:3600000}") long userExpirationMs) {
         this.jwtEncoder = jwtEncoder;
         this.issuer = issuer;
         this.expiration = Duration.ofMillis(expirationMs);
+        this.userExpiration = Duration.ofMillis(userExpirationMs);
+    }
+
+    /** Shortcut for the callers that only mint guardian sessions. */
+    public JwtTokenService(JwtEncoder jwtEncoder, String issuer, long expirationMs) {
+        this(jwtEncoder, issuer, expirationMs, 3_600_000L);
     }
 
     /**
@@ -63,6 +82,39 @@ public class JwtTokenService {
     /** The lifetime of the sessions minted by this service. */
     public Duration expiration() {
         return expiration;
+    }
+
+    /**
+     * Mints the session token of the application (student or teacher). The claims are minimal on
+     * purpose: the account id ({@code sub}), the issuer, the issue and expiration instants, the
+     * {@code scope} of the role and, only for a student, the student id ({@code sid}). No e-mail
+     * address, name, document, role in clear or hash ever travels inside the token, and there is
+     * no refresh token.
+     *
+     * @param usuarioId the account the session is bound to
+     * @param estudianteId the linked student, or {@code null} for a teacher
+     * @param scope {@link #STUDENT_SCOPE} or {@link #TEACHER_SCOPE}
+     */
+    public SessionToken mintUserSession(Long usuarioId, Long estudianteId, String scope) {
+        Instant issuedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant expiresAt = issuedAt.plus(userExpiration).truncatedTo(ChronoUnit.SECONDS);
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
+                .issuer(issuer)
+                .subject(String.valueOf(usuarioId))
+                .issuedAt(issuedAt)
+                .expiresAt(expiresAt)
+                .claim("scope", scope);
+        if (estudianteId != null) {
+            claims.claim(STUDENT_ID_CLAIM, estudianteId);
+        }
+        JwsHeader header = JwsHeader.with(MacAlgorithm.HS256).build();
+        String value = jwtEncoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
+        return new SessionToken(value, expiresAt);
+    }
+
+    /** The lifetime of the sessions of the application minted by this service. */
+    public Duration userExpiration() {
+        return userExpiration;
     }
 
 }

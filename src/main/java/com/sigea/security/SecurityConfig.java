@@ -18,9 +18,10 @@ import com.sigea.auth.JwtTokenService;
  * which is why health must be permitted explicitly); everything else requires authentication.
  *
  * <p>Guardian access adds exactly two public routes (the OTP request and its verification) and
- * one scope-protected route (the academic profile). The bearer tokens are validated by the
- * resource server, and both the 401 and the 403 keep rendering the central {@code ApiError}
- * contract.
+ * one scope-protected route (the academic profile). The application access adds the public login
+ * and segregates the routes by scope: the student routes require {@code SCOPE_STUDENT} and the
+ * teacher routes require {@code SCOPE_TEACHER}. The bearer tokens are validated by the resource
+ * server, and both the 401 and the 403 keep rendering the central {@code ApiError} contract.
  */
 @Configuration
 public class SecurityConfig {
@@ -37,6 +38,12 @@ public class SecurityConfig {
     private static final String GUARDIAN_VERIFY = "/api/v1/guardian-access/verify";
     private static final String GUARDIAN_PROFILE = "/api/v1/guardian-access/profile";
 
+    private static final String LOGIN = "/api/v1/auth/login";
+    private static final String SESSION_IDENTITY = "/api/v1/auth/me";
+
+    private static final String STUDENT_SCOPE = "SCOPE_" + JwtTokenService.STUDENT_SCOPE;
+    private static final String TEACHER_SCOPE = "SCOPE_" + JwtTokenService.TEACHER_SCOPE;
+
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
@@ -50,6 +57,19 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.POST, GUARDIAN_REQUEST, GUARDIAN_VERIFY).permitAll()
+                        // The login of the application is the only new public route.
+                        .requestMatchers(HttpMethod.POST, LOGIN).permitAll()
+                        .requestMatchers(HttpMethod.GET, SESSION_IDENTITY).hasAnyAuthority(STUDENT_SCOPE,
+                                TEACHER_SCOPE)
+                        .requestMatchers("/api/v1/students/**").hasAuthority(STUDENT_SCOPE)
+                        // The delivery of an activity belongs to the student and must be declared
+                        // BEFORE the teacher wildcard: the first matching matcher wins.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/activities/{id}/submissions")
+                        .hasAuthority(STUDENT_SCOPE)
+                        .requestMatchers("/api/v1/teachers/**", "/api/v1/assignments/**",
+                                "/api/v1/assessments/**", "/api/v1/submissions/**",
+                                "/api/v1/activities/**")
+                        .hasAuthority(TEACHER_SCOPE)
                         .requestMatchers(HttpMethod.GET, GUARDIAN_PROFILE)
                         .hasAuthority("SCOPE_" + JwtTokenService.GUARDIAN_SCOPE)
                         .anyRequest().authenticated())

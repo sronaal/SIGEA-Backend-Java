@@ -61,8 +61,8 @@ class FlywayMigrationIT {
     /**
      * Deliberate expectation change, not a regression: {@code api-foundation} asserted an empty
      * business schema ({@code noBusinessMigrationsAreAppliedYet}). V1 (auth schema) now ships, so
-     * the invariant is superseded. The 13-table total (4 auth + 9 academic) is reached with the
-     * V2..V4 migrations, so the auth tables are asserted here, not a fixed count.
+     * the invariant is superseded. The 14-table total (4 auth + 9 academic + the accounts of V5)
+     * is reached with the V2..V5 migrations, so the tables are asserted here, not a fixed count.
      */
     @Test
     void businessMigrationsAreApplied() {
@@ -74,6 +74,24 @@ class FlywayMigrationIT {
         assertThat(businessTables)
                 .isNotEmpty()
                 .contains("estudiantes", "acudientes", "estudiantes_acudientes", "codigos_otp");
+
+        assertThat(businessTables)
+                .as("business tables of the model of section 11")
+                .containsExactlyInAnyOrder(
+                        "estudiantes",
+                        "acudientes",
+                        "estudiantes_acudientes",
+                        "codigos_otp",
+                        "grupos_academicos",
+                        "asignaturas",
+                        "matriculas",
+                        "asignaciones_docentes",
+                        "asistencias",
+                        "actividades",
+                        "entregas_actividades",
+                        "evaluaciones",
+                        "calificaciones",
+                        "usuarios");
     }
 
     @Test

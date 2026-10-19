@@ -144,7 +144,7 @@ class AcademicSchemaIT {
         assertThat(referencedTables("matriculas"))
                 .containsExactlyInAnyOrder("estudiantes", "grupos_academicos");
         assertThat(referencedTables("asignaciones_docentes"))
-                .containsExactlyInAnyOrder("grupos_academicos", "asignaturas");
+                .containsExactlyInAnyOrder("grupos_academicos", "asignaturas", "usuarios");
         assertThat(referencedTables("evaluaciones"))
                 .containsExactlyInAnyOrder("asignaciones_docentes");
         assertThat(referencedTables("calificaciones"))
@@ -158,12 +158,12 @@ class AcademicSchemaIT {
     }
 
     /**
-     * PQ-8: {@code profesor_id} is a flat column. {@code usuarios} is out of scope, so no foreign
-     * key may reference it; the key is deferred to a later change.
+     * PQ-8 closed by V5: {@code profesor_id} is still a flat column (the entity keeps it that
+     * way), but the database now guarantees that it points at an account.
      */
     @Test
-    void teacherAssignmentKeepsProfessorAsAFlatColumnWithoutForeignKey() {
-        assertThat(foreignKeyColumns("asignaciones_docentes")).doesNotContain("profesor_id");
+    void teacherAssignmentPointsAtAnAccountAndStaysNullable() {
+        assertThat(foreignKeyColumns("asignaciones_docentes")).contains("profesor_id");
         assertThat(isNullable("asignaciones_docentes", "profesor_id")).isTrue();
     }
 
