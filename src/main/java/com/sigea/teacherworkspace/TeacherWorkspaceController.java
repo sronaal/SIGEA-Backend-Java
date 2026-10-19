@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -15,18 +16,32 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.sigea.activities.ActivityService;
+import com.sigea.assessments.AssessmentService;
 import com.sigea.attendance.AttendanceService;
 import com.sigea.auth.AuthenticatedActor;
+import com.sigea.grades.GradeService;
+import com.sigea.submissions.SubmissionService;
+import com.sigea.teacherworkspace.dto.ActivityCreateRequest;
+import com.sigea.teacherworkspace.dto.ActivitySubmissionsResponse;
+import com.sigea.teacherworkspace.dto.ActivityView;
+import com.sigea.teacherworkspace.dto.AssessmentCreateRequest;
+import com.sigea.teacherworkspace.dto.AssessmentView;
 import com.sigea.teacherworkspace.dto.AssignmentStudentsResponse;
 import com.sigea.teacherworkspace.dto.AttendanceResponse;
 import com.sigea.teacherworkspace.dto.AttendanceUpsertRequest;
+import com.sigea.teacherworkspace.dto.GradeBatchRequest;
+import com.sigea.teacherworkspace.dto.GradeBatchResponse;
+import com.sigea.teacherworkspace.dto.GradeSubmissionRequest;
+import com.sigea.teacherworkspace.dto.SubmissionView;
 import com.sigea.teacherworkspace.dto.TeacherAssignmentsResponse;
 
 import jakarta.validation.Valid;
 
 /**
- * The classroom of the teacher: its own teaching assignments, the students of one of them and the
- * attendance of a session. The professor always comes from the validated token, never from a
+ * The classroom of the teacher: its own teaching assignments, the students of one of them, the
+ * attendance of a session and the academic writing of its assignments (activities, deliveries,
+ * assessments and grades). The professor always comes from the validated token, never from a
  * parameter of the request.
  */
 @RestController
@@ -35,11 +50,20 @@ public class TeacherWorkspaceController {
 
     private final TeacherWorkspaceService teacherWorkspaceService;
     private final AttendanceService attendanceService;
+    private final ActivityService activityService;
+    private final SubmissionService submissionService;
+    private final AssessmentService assessmentService;
+    private final GradeService gradeService;
 
     public TeacherWorkspaceController(TeacherWorkspaceService teacherWorkspaceService,
-            AttendanceService attendanceService) {
+            AttendanceService attendanceService, ActivityService activityService,
+            SubmissionService submissionService, AssessmentService assessmentService, GradeService gradeService) {
         this.teacherWorkspaceService = teacherWorkspaceService;
         this.attendanceService = attendanceService;
+        this.activityService = activityService;
+        this.submissionService = submissionService;
+        this.assessmentService = assessmentService;
+        this.gradeService = gradeService;
     }
 
     /** The teaching assignments of the professor of the session. */
@@ -78,6 +102,65 @@ public class TeacherWorkspaceController {
         AttendanceService.WriteResult result = attendanceService.upsert(assignmentId, actor.usuarioId(), request);
         return ResponseEntity.status(result.updated() ? HttpStatus.OK : HttpStatus.CREATED)
                 .body(result.attendance());
+    }
+
+    /** Creates an activity of one of the assignments of the professor. */
+    @PostMapping("/assignments/{id}/activities")
+    public ResponseEntity<ActivityView> createActivity(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assignmentId,
+            @Valid @RequestBody ActivityCreateRequest request) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(activityService.create(assignmentId, actor.usuarioId(), request));
+    }
+
+    /** Publishes an activity of the professor; the operation is idempotent. */
+    @PatchMapping("/activities/{id}/publish")
+    public ResponseEntity<ActivityView> publishActivity(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long activityId) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(activityService.publish(activityId, actor.usuarioId()));
+    }
+
+    /** The deliveries of an activity of the professor. */
+    @GetMapping("/activities/{id}/submissions")
+    public ResponseEntity<ActivitySubmissionsResponse> submissions(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long activityId) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(submissionService.submissionsOf(activityId, actor.usuarioId()));
+    }
+
+    /** Grades a delivery of one of the activities of the professor. */
+    @PatchMapping("/submissions/{id}/grade")
+    public ResponseEntity<SubmissionView> gradeSubmission(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long submissionId,
+            @Valid @RequestBody GradeSubmissionRequest request) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(submissionService.grade(submissionId, actor.usuarioId(), request));
+    }
+
+    /** Creates an assessment of one of the assignments of the professor. */
+    @PostMapping("/assignments/{id}/assessments")
+    public ResponseEntity<AssessmentView> createAssessment(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assignmentId,
+            @Valid @RequestBody AssessmentCreateRequest request) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(assessmentService.create(assignmentId, actor.usuarioId(), request));
+    }
+
+    /**
+     * Records the grades of a group in one assessment: a batch of new grades answers 201, and a
+     * batch that updates at least one existing grade answers 200.
+     */
+    @PostMapping("/assessments/{id}/grades")
+    public ResponseEntity<GradeBatchResponse> recordGrades(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assessmentId,
+            @Valid @RequestBody GradeBatchRequest request) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        GradeService.WriteResult result = gradeService.record(assessmentId, actor.usuarioId(), request);
+        return ResponseEntity.status(result.updated() ? HttpStatus.OK : HttpStatus.CREATED)
+                .body(result.grades());
     }
 
 }

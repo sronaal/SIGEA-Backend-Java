@@ -2,6 +2,7 @@ package com.sigea.grades;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -67,6 +68,16 @@ public class Grade {
 
     public BigDecimal getNota() {
         return nota;
+    }
+
+    /**
+     * Overwrites the grade of the student in the assessment. The row is unique per student and
+     * assessment, so a re-submission updates the existing grade instead of inserting a second one.
+     *
+     * @param nota the grade between 0.0 and 5.0 with one decimal
+     */
+    public void changeGrade(BigDecimal nota) {
+        this.nota = Objects.requireNonNull(nota, "nota");
     }
 
     @PrePersist

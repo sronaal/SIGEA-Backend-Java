@@ -2,6 +2,7 @@ package com.sigea.submissions;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -95,6 +96,19 @@ public class Submission {
 
     public String getObservacion() {
         return observacion;
+    }
+
+    /**
+     * Grades the delivery: the grade and the feedback of the professor. A grade turns the derived
+     * state of the delivery into {@code CALIFICADA}. The grade is only mutable through this domain
+     * operation, so no caller can bypass the rule of one grade per delivery.
+     *
+     * @param nota the grade between 0.0 and 5.0 with one decimal
+     * @param observacion the feedback of the professor
+     */
+    public void grade(BigDecimal nota, String observacion) {
+        this.nota = Objects.requireNonNull(nota, "nota");
+        this.observacion = observacion;
     }
 
     @PrePersist

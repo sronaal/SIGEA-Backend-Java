@@ -15,7 +15,8 @@ import com.sigea.common.exception.ApiException;
 @Component
 public class TeacherAssignmentGuard {
 
-    static final String RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND";
+    /** The error code of every resource that is unknown or belongs to another professor. */
+    public static final String RESOURCE_NOT_FOUND = "RESOURCE_NOT_FOUND";
     private static final String NOT_FOUND_MESSAGE = "The teaching assignment was not found.";
 
     private final TeacherAssignmentRepository teacherAssignmentRepository;

@@ -82,6 +82,14 @@ public class Activity {
         return estado;
     }
 
+    /**
+     * Publishes the activity. The operation is idempotent: publishing an already published
+     * activity is a no-op, so the caller never has to inspect the previous state.
+     */
+    public void publish() {
+        this.estado = ActivityStatus.PUBLICADA;
+    }
+
     @PrePersist
     void onCreate() {
         if (creadoEn == null) {
