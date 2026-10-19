@@ -459,6 +459,23 @@ class AcademicWriteIT {
                 .andExpect(jsonPath("$.error").value("RESOURCE_NOT_FOUND"));
     }
 
+    @Test
+    void aStudentNotEnrolledInTheGroupIsRejectedAtomically() throws Exception {
+        Assessment assessment = academic.assessment(ownAssignment, "Parcial 1", 40, 1, true);
+        Student marta = student("Marta", "Rios");
+
+        mockMvc.perform(post("/api/v1/assessments/" + assessment.getId() + "/grades")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(records(record(ana, "4.5"), record(marta, "3.0"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("STUDENT_NOT_ENROLLED"));
+
+        // The whole batch is rejected: the enrolled student is not persisted either.
+        assertThat(gradesOf(assessment)).isEmpty();
+    }
+
     // -------------------------------------------------------------------- helpers
 
     private void givenWorld() {

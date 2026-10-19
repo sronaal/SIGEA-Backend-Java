@@ -11,6 +11,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.EnrollmentStatus;
+import com.sigea.academic.TeacherAssignment;
 import com.sigea.assessments.Assessment;
 import com.sigea.assessments.AssessmentRepository;
 import com.sigea.common.exception.ApiException;
@@ -37,16 +40,22 @@ public class GradeService {
     private static final String STUDENT_NOT_FOUND_MESSAGE = "The student was not found.";
     private static final String DUPLICATED_STUDENT_MESSAGE =
             "The grade batch contains the same student more than once.";
+    static final String STUDENT_NOT_ENROLLED = "STUDENT_NOT_ENROLLED";
+    private static final String NOT_ENROLLED_MESSAGE =
+            "The student is not enrolled in the group of the teaching assignment.";
 
     private final GradeRepository gradeRepository;
     private final AssessmentRepository assessmentRepository;
+    private final EnrollmentRepository enrollmentRepository;
     private final StudentRepository studentRepository;
     private final TeacherAssignmentGuard assignmentGuard;
 
     public GradeService(GradeRepository gradeRepository, AssessmentRepository assessmentRepository,
-            StudentRepository studentRepository, TeacherAssignmentGuard assignmentGuard) {
+            EnrollmentRepository enrollmentRepository, StudentRepository studentRepository,
+            TeacherAssignmentGuard assignmentGuard) {
         this.gradeRepository = gradeRepository;
         this.assessmentRepository = assessmentRepository;
+        this.enrollmentRepository = enrollmentRepository;
         this.studentRepository = studentRepository;
         this.assignmentGuard = assignmentGuard;
     }
@@ -70,11 +79,13 @@ public class GradeService {
         Assessment assessment = assessmentRepository.findWithAssignmentById(assessmentId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
                         TeacherAssignmentGuard.RESOURCE_NOT_FOUND, ASSESSMENT_NOT_FOUND_MESSAGE));
-        assignmentGuard.requireOwned(assessment.getAssignment().getId(), professorId);
+        TeacherAssignment assignment = assignmentGuard.requireOwned(assessment.getAssignment().getId(),
+                professorId);
 
         List<GradeRecordRequest> records = request.records();
         requireUniqueStudents(records);
         requireKnownStudents(records);
+        requireEnrolled(assignment.getGroup().getId(), records);
 
         Map<Long, Grade> existing = new HashMap<>();
         List<Long> studentIds = records.stream().map(GradeRecordRequest::studentId).toList();
@@ -115,6 +126,15 @@ public class GradeService {
         if (studentRepository.findAllById(studentIds).size() != studentIds.size()) {
             throw new ApiException(HttpStatus.NOT_FOUND, TeacherAssignmentGuard.RESOURCE_NOT_FOUND,
                     STUDENT_NOT_FOUND_MESSAGE);
+        }
+    }
+
+    private void requireEnrolled(Long groupId, List<GradeRecordRequest> records) {
+        List<Long> studentIds = records.stream().map(GradeRecordRequest::studentId).toList();
+        List<Long> enrolled = enrollmentRepository.findStudentIdsByGroupAndStatus(groupId,
+                EnrollmentStatus.ACTIVA, studentIds);
+        if (enrolled.size() != studentIds.size()) {
+            throw new ApiException(HttpStatus.CONFLICT, STUDENT_NOT_ENROLLED, NOT_ENROLLED_MESSAGE);
         }
     }
 
