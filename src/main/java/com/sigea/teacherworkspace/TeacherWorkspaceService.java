@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -11,10 +12,23 @@ import com.sigea.academic.AcademicAverageCalculator;
 import com.sigea.academic.AcademicGroup;
 import com.sigea.academic.AverageStatus;
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.activities.ActivityStatus;
+import com.sigea.assessments.Assessment;
+import com.sigea.assessments.AssessmentRepository;
+import com.sigea.common.exception.ApiException;
+import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.ActivitySummary;
+import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.AssessmentSummary;
 import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.AssignmentSummary;
+import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.GradeRecord;
 import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.StudentSummary;
+import com.sigea.teacherworkspace.dto.ActivityView;
+import com.sigea.teacherworkspace.dto.AssessmentGradesResponse;
+import com.sigea.teacherworkspace.dto.AssessmentView;
+import com.sigea.teacherworkspace.dto.AssignmentActivitiesResponse;
+import com.sigea.teacherworkspace.dto.AssignmentAssessmentsResponse;
 import com.sigea.teacherworkspace.dto.AssignmentStudentsResponse;
 import com.sigea.teacherworkspace.dto.AssignmentView;
+import com.sigea.teacherworkspace.dto.GradeRecordView;
 import com.sigea.teacherworkspace.dto.StudentView;
 import com.sigea.teacherworkspace.dto.TeacherAssignmentView;
 import com.sigea.teacherworkspace.dto.TeacherAssignmentsResponse;
@@ -27,12 +41,16 @@ import com.sigea.teacherworkspace.dto.TeacherAssignmentsResponse;
 @Service
 public class TeacherWorkspaceService {
 
+    private static final String ASSESSMENT_NOT_FOUND_MESSAGE = "The assessment was not found.";
+
     private final TeacherWorkspaceReadRepository readRepository;
+    private final AssessmentRepository assessmentRepository;
     private final TeacherAssignmentGuard assignmentGuard;
 
     public TeacherWorkspaceService(TeacherWorkspaceReadRepository readRepository,
-            TeacherAssignmentGuard assignmentGuard) {
+            AssessmentRepository assessmentRepository, TeacherAssignmentGuard assignmentGuard) {
         this.readRepository = readRepository;
+        this.assessmentRepository = assessmentRepository;
         this.assignmentGuard = assignmentGuard;
     }
 
@@ -69,9 +87,78 @@ public class TeacherWorkspaceService {
                 students);
     }
 
+    /**
+     * @param assignmentId the assignment of the route
+     * @param professorId the professor of the session
+     * @return every activity of the assignment, drafts included, ordered by due date and id
+     * @throws ApiException a 404 when the assignment is not the one of the professor of the session
+     */
+    @Transactional(readOnly = true)
+    public AssignmentActivitiesResponse activitiesOf(Long assignmentId, Long professorId) {
+        assignmentGuard.requireOwned(assignmentId, professorId);
+        List<ActivityView> activities = readRepository.activitiesOf(assignmentId).stream()
+                .map(TeacherWorkspaceService::toActivityView)
+                .toList();
+        return new AssignmentActivitiesResponse(assignmentId, activities);
+    }
+
+    /**
+     * @param assignmentId the assignment of the route
+     * @param professorId the professor of the session
+     * @return every assessment of the assignment and the accumulated weight of the active ones
+     * @throws ApiException a 404 when the assignment is not the one of the professor of the session
+     */
+    @Transactional(readOnly = true)
+    public AssignmentAssessmentsResponse assessmentsOf(Long assignmentId, Long professorId) {
+        assignmentGuard.requireOwned(assignmentId, professorId);
+        List<AssessmentView> assessments = readRepository.assessmentsOf(assignmentId).stream()
+                .map(TeacherWorkspaceService::toAssessmentView)
+                .toList();
+        return new AssignmentAssessmentsResponse(assignmentId, readRepository.activeWeightOf(assignmentId),
+                assessments);
+    }
+
+    /**
+     * @param assessmentId the assessment of the route
+     * @param professorId the professor of the session
+     * @return the actively enrolled students of the group with their grade, or {@code null} when a
+     *         student has none
+     * @throws ApiException a 404 when the assessment is unknown or belongs to another professor
+     */
+    @Transactional(readOnly = true)
+    public AssessmentGradesResponse gradesOf(Long assessmentId, Long professorId) {
+        Assessment assessment = assessmentRepository.findWithAssignmentById(assessmentId)
+                .orElseThrow(TeacherWorkspaceService::assessmentNotFound);
+        assignmentGuard.requireOwned(assessment.getAssignment().getId(), professorId);
+        List<GradeRecordView> records = readRepository
+                .gradeRecordsOf(assessment.getAssignment().getId(), assessmentId).stream()
+                .map(TeacherWorkspaceService::toGradeRecordView)
+                .toList();
+        return new AssessmentGradesResponse(assessmentId, records);
+    }
+
+    private static ApiException assessmentNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, TeacherAssignmentGuard.RESOURCE_NOT_FOUND,
+                ASSESSMENT_NOT_FOUND_MESSAGE);
+    }
+
     private static TeacherAssignmentView toView(AssignmentSummary summary) {
         return new TeacherAssignmentView(summary.assignmentId(), summary.subject(), summary.grade(),
                 summary.group(), summary.academicYear(), summary.period(), summary.studentCount());
+    }
+
+    private static ActivityView toActivityView(ActivitySummary summary) {
+        return new ActivityView(summary.activityId(), summary.title(), summary.description(), summary.dueDate(),
+                ActivityStatus.valueOf(summary.status()));
+    }
+
+    private static AssessmentView toAssessmentView(AssessmentSummary summary) {
+        return new AssessmentView(summary.assessmentId(), summary.name(), summary.weight(), summary.period(),
+                summary.active());
+    }
+
+    private static GradeRecordView toGradeRecordView(GradeRecord record) {
+        return new GradeRecordView(record.studentId(), record.studentName(), record.grade());
     }
 
     private static StudentView toStudentView(StudentSummary summary) {

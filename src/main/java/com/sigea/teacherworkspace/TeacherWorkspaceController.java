@@ -26,7 +26,10 @@ import com.sigea.teacherworkspace.dto.ActivityCreateRequest;
 import com.sigea.teacherworkspace.dto.ActivitySubmissionsResponse;
 import com.sigea.teacherworkspace.dto.ActivityView;
 import com.sigea.teacherworkspace.dto.AssessmentCreateRequest;
+import com.sigea.teacherworkspace.dto.AssessmentGradesResponse;
 import com.sigea.teacherworkspace.dto.AssessmentView;
+import com.sigea.teacherworkspace.dto.AssignmentActivitiesResponse;
+import com.sigea.teacherworkspace.dto.AssignmentAssessmentsResponse;
 import com.sigea.teacherworkspace.dto.AssignmentStudentsResponse;
 import com.sigea.teacherworkspace.dto.AttendanceResponse;
 import com.sigea.teacherworkspace.dto.AttendanceUpsertRequest;
@@ -104,6 +107,14 @@ public class TeacherWorkspaceController {
                 .body(result.attendance());
     }
 
+    /** Every activity of one of the assignments of the professor, drafts included. */
+    @GetMapping("/assignments/{id}/activities")
+    public ResponseEntity<AssignmentActivitiesResponse> activities(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assignmentId) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(teacherWorkspaceService.activitiesOf(assignmentId, actor.usuarioId()));
+    }
+
     /** Creates an activity of one of the assignments of the professor. */
     @PostMapping("/assignments/{id}/activities")
     public ResponseEntity<ActivityView> createActivity(@AuthenticationPrincipal Jwt jwt,
@@ -139,6 +150,14 @@ public class TeacherWorkspaceController {
         return ResponseEntity.ok(submissionService.grade(submissionId, actor.usuarioId(), request));
     }
 
+    /** Every assessment of one of the assignments of the professor with the accumulated weight. */
+    @GetMapping("/assignments/{id}/assessments")
+    public ResponseEntity<AssignmentAssessmentsResponse> assessments(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assignmentId) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(teacherWorkspaceService.assessmentsOf(assignmentId, actor.usuarioId()));
+    }
+
     /** Creates an assessment of one of the assignments of the professor. */
     @PostMapping("/assignments/{id}/assessments")
     public ResponseEntity<AssessmentView> createAssessment(@AuthenticationPrincipal Jwt jwt,
@@ -147,6 +166,14 @@ public class TeacherWorkspaceController {
         AuthenticatedActor actor = AuthenticatedActor.from(jwt);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(assessmentService.create(assignmentId, actor.usuarioId(), request));
+    }
+
+    /** The grades of the group in one assessment of the professor; a missing grade is null. */
+    @GetMapping("/assessments/{id}/grades")
+    public ResponseEntity<AssessmentGradesResponse> grades(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assessmentId) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(teacherWorkspaceService.gradesOf(assessmentId, actor.usuarioId()));
     }
 
     /**

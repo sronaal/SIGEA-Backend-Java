@@ -1,6 +1,7 @@
 package com.sigea.teacherworkspace;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.Query;
@@ -40,6 +41,18 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
     record StudentSummary(Long studentId, String nombres, String apellidos, String tipoDocumento,
             String numeroDocumento, BigDecimal weightedSum, BigDecimal ponderationSum, long gradedCount,
             long requiredCount, BigDecimal totalPonderation, long attendanceTotal, long attendanceAttended) {
+    }
+
+    /** An activity of the assignment, in draft or published state. */
+    record ActivitySummary(Long activityId, String title, String description, LocalDate dueDate, String status) {
+    }
+
+    /** An assessment of the assignment with its weight and whether it still counts. */
+    record AssessmentSummary(Long assessmentId, String name, int weight, Integer period, boolean active) {
+    }
+
+    /** An actively enrolled student with the grade of the assessment, or {@code null} without a grade. */
+    record GradeRecord(Long studentId, String studentName, BigDecimal grade) {
     }
 
     @Query(value = """
@@ -83,6 +96,46 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
     List<Object[]> findStudentSummaryRows(@Param("groupId") Long groupId,
             @Param("assignmentId") Long assignmentId);
 
+    @Query(value = """
+            SELECT act.id, act.titulo, act.descripcion, act.fecha_limite, act.estado
+              FROM actividades act
+             WHERE act.asignacion_id = :assignmentId
+             ORDER BY act.fecha_limite ASC, act.id ASC
+            """, nativeQuery = true)
+    List<Object[]> findActivityRows(@Param("assignmentId") Long assignmentId);
+
+    @Query(value = """
+            SELECT ev.id, ev.nombre, ev.ponderacion, ev.periodo, ev.activa
+              FROM evaluaciones ev
+             WHERE ev.asignacion_id = :assignmentId
+             ORDER BY ev.id ASC
+            """, nativeQuery = true)
+    List<Object[]> findAssessmentRows(@Param("assignmentId") Long assignmentId);
+
+    /**
+     * The accumulated weight is aggregated in SQL and only counts the active assessments, so the
+     * service never derives it from the list it returns.
+     */
+    @Query("""
+            SELECT COALESCE(SUM(ev.ponderacion), 0)
+              FROM Assessment ev
+             WHERE ev.assignment.id = :assignmentId AND ev.activa = true
+            """)
+    Long findActiveWeight(@Param("assignmentId") Long assignmentId);
+
+    @Query(value = """
+            SELECT e.id, CONCAT(e.nombres, ' ', e.apellidos), c.nota
+              FROM matriculas m
+              JOIN estudiantes e ON e.id = m.estudiante_id
+              JOIN asignaciones_docentes a ON a.id = :assignmentId
+              LEFT JOIN calificaciones c
+                     ON c.evaluacion_id = :assessmentId AND c.estudiante_id = e.id
+             WHERE m.grupo_id = a.grupo_id AND m.estado = 'ACTIVA'
+             ORDER BY e.apellidos, e.nombres, e.id
+            """, nativeQuery = true)
+    List<Object[]> findAssessmentGradeRows(@Param("assignmentId") Long assignmentId,
+            @Param("assessmentId") Long assessmentId);
+
     /** The teaching assignments of the professor. */
     default List<AssignmentSummary> assignmentsOf(Long professorId) {
         return findAssignmentSummaryRows(professorId).stream()
@@ -100,6 +153,37 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
                 .toList();
     }
 
+    /** Every activity of the assignment, drafts included, ordered by due date and id. */
+    default List<ActivitySummary> activitiesOf(Long assignmentId) {
+        return findActivityRows(assignmentId).stream()
+                .map(row -> new ActivitySummary(asLong(row[0]), (String) row[1], (String) row[2],
+                        asLocalDate(row[3]), (String) row[4]))
+                .toList();
+    }
+
+    /** Every assessment of the assignment, active or not, ordered by id. */
+    default List<AssessmentSummary> assessmentsOf(Long assignmentId) {
+        return findAssessmentRows(assignmentId).stream()
+                .map(row -> new AssessmentSummary(asLong(row[0]), (String) row[1], (int) asLong(row[2]),
+                        row[3] == null ? null : (int) asLong(row[3]), asBoolean(row[4])))
+                .toList();
+    }
+
+    /** The sum of the weights of the active assessments of the assignment. */
+    default int activeWeightOf(Long assignmentId) {
+        return Math.toIntExact(findActiveWeight(assignmentId));
+    }
+
+    /**
+     * The actively enrolled students of the group of the assignment with the grade of the
+     * assessment; a student without a grade keeps a {@code null} grade.
+     */
+    default List<GradeRecord> gradeRecordsOf(Long assignmentId, Long assessmentId) {
+        return findAssessmentGradeRows(assignmentId, assessmentId).stream()
+                .map(row -> new GradeRecord(asLong(row[0]), (String) row[1], asNullableBigDecimal(row[2])))
+                .toList();
+    }
+
     private static long asLong(Object value) {
         return value == null ? 0L : ((Number) value).longValue();
     }
@@ -109,6 +193,36 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
             return BigDecimal.ZERO;
         }
         return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
+    }
+
+    private static BigDecimal asNullableBigDecimal(Object value) {
+        if (value == null) {
+            return null;
+        }
+        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
+    }
+
+    private static boolean asBoolean(Object value) {
+        if (value instanceof Boolean bool) {
+            return bool;
+        }
+        return asLong(value) != 0L;
+    }
+
+    private static LocalDate asLocalDate(Object value) {
+        if (value == null) {
+            return null;
+        }
+        if (value instanceof LocalDate date) {
+            return date;
+        }
+        if (value instanceof java.sql.Date date) {
+            return date.toLocalDate();
+        }
+        if (value instanceof java.sql.Timestamp timestamp) {
+            return timestamp.toLocalDateTime().toLocalDate();
+        }
+        return LocalDate.parse(value.toString());
     }
 
 }
