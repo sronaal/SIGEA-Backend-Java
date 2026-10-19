@@ -7,11 +7,12 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 /**
- * Maps {@code acudientes} (specification §6). Field-access mapping; accessors are added by the
- * units that consume the entity.
+ * Maps {@code acudientes} (specification §6). Field-access mapping; the audit column has no
+ * database default, so the lifecycle callback owns it.
  */
 @Entity
 @Table(name = "acudientes")
@@ -31,5 +32,30 @@ public class Guardian {
     private String telefono;
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
+
+    protected Guardian() {
+    }
+
+    public Guardian(String nombres, String apellidos, String correoContacto, String telefono) {
+        this.nombres = nombres;
+        this.apellidos = apellidos;
+        this.correoContacto = correoContacto;
+        this.telefono = telefono;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getCorreoContacto() {
+        return correoContacto;
+    }
+
+    @PrePersist
+    void onCreate() {
+        if (creadoEn == null) {
+            creadoEn = LocalDateTime.now();
+        }
+    }
 
 }

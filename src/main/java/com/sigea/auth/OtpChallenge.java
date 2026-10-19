@@ -7,11 +7,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
 /**
  * Maps {@code codigos_otp}: an OTP challenge bound to a student/guardian pair. The ids are flat
  * foreign keys; the state is derived from {@code consumido}/{@code expiraEn}/{@code intentos}.
+ * The audit column has no database default, so the lifecycle callback owns it.
  */
 @Entity
 @Table(name = "codigos_otp")
@@ -35,5 +37,12 @@ public class OtpChallenge {
     private boolean consumido;
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
+
+    @PrePersist
+    void onCreate() {
+        if (creadoEn == null) {
+            creadoEn = LocalDateTime.now();
+        }
+    }
 
 }
