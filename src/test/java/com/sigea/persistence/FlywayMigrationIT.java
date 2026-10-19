@@ -3,6 +3,7 @@ package com.sigea.persistence;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -57,14 +58,22 @@ class FlywayMigrationIT {
         assertThat(tables).isEqualTo(1);
     }
 
+    /**
+     * Deliberate expectation change, not a regression: {@code api-foundation} asserted an empty
+     * business schema ({@code noBusinessMigrationsAreAppliedYet}). V1 (auth schema) now ships, so
+     * the invariant is superseded. The 13-table total (4 auth + 9 academic) is reached with the
+     * V2..V4 migrations, so the auth tables are asserted here, not a fixed count.
+     */
     @Test
-    void noBusinessMigrationsAreAppliedYet() {
-        Integer businessTables = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM information_schema.tables "
+    void businessMigrationsAreApplied() {
+        List<String> businessTables = jdbcTemplate.queryForList(
+                "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = DATABASE() AND table_name <> 'flyway_schema_history'",
-                Integer.class);
+                String.class);
 
-        assertThat(businessTables).isZero();
+        assertThat(businessTables)
+                .isNotEmpty()
+                .contains("estudiantes", "acudientes", "estudiantes_acudientes", "codigos_otp");
     }
 
     @Test
