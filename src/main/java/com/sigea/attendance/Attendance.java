@@ -2,6 +2,7 @@ package com.sigea.attendance;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -77,6 +78,17 @@ public class Attendance {
 
     public AttendanceStatus getEstado() {
         return estado;
+    }
+
+    /**
+     * Changes the state of the record. The state is only mutable through this domain operation:
+     * the entity never exposes a setter, so no caller can bypass the rule of a single record per
+     * student, assignment and date.
+     *
+     * @param estado the new state of the session
+     */
+    public void changeStatus(AttendanceStatus estado) {
+        this.estado = Objects.requireNonNull(estado, "estado");
     }
 
     @PrePersist
