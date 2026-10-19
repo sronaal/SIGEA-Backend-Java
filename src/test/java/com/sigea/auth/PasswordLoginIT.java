@@ -112,6 +112,20 @@ class PasswordLoginIT {
     }
 
     @Test
+    void aTeacherLogsInAndReceivesTheirOwnName() throws Exception {
+        AccountFixture account = users.teacher("Andres", "Rodriguez");
+
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(loginBody(account.correo(), account.password())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scope").value("TEACHER"))
+                .andExpect(jsonPath("$.user.nombres").value("Andres"))
+                .andExpect(jsonPath("$.user.apellidos").value("Rodriguez"))
+                .andExpect(jsonPath("$.user.estudianteId").doesNotExist());
+    }
+
+    @Test
     void anUnknownEmailIsRejectedWithTheGenericError() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)

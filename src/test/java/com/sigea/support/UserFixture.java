@@ -46,10 +46,20 @@ public class UserFixture {
         return account(UserRole.PROFESOR, UserStatus.ACTIVO, null);
     }
 
+    /** A teacher whose own name is stored in {@code usuarios}, not in a student record. */
+    public AccountFixture teacher(String nombres, String apellidos) {
+        return account(UserRole.PROFESOR, UserStatus.ACTIVO, null, nombres, apellidos);
+    }
+
     public AccountFixture account(UserRole rol, UserStatus estado, Student student) {
+        return account(rol, estado, student, null, null);
+    }
+
+    private AccountFixture account(UserRole rol, UserStatus estado, Student student, String nombres,
+            String apellidos) {
         String correo = "user-" + RUN_TOKEN + "-" + SEQUENCE.incrementAndGet() + "@example.com";
-        UserAccount user = repository.save(
-                new UserAccount(correo, passwordEncoder.encode(PASSWORD), rol, estado, student));
+        UserAccount user = repository.save(new UserAccount(correo, passwordEncoder.encode(PASSWORD), rol, estado,
+                nombres, apellidos, student));
         return new AccountFixture(user, correo, PASSWORD);
     }
 

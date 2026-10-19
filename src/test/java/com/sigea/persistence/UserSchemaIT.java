@@ -30,16 +30,18 @@ class UserSchemaIT {
     private static final String COLUMNS_SQL =
             " FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?";
 
-    private static final Map<String, String> EXPECTED_COLUMNS = Map.of(
-            "id", "bigint!",
-            "correo", "varchar(255)!",
-            "password_hash", "varchar(100)!",
-            "rol", "varchar(20)!",
-            "estado", "varchar(20)!",
-            "estudiante_id", "bigint",
-            "creado_en", "datetime(6)!",
-            "actualizado_en", "datetime(6)!",
-            "ultimo_acceso_en", "datetime(6)");
+    private static final Map<String, String> EXPECTED_COLUMNS = Map.ofEntries(
+            Map.entry("id", "bigint!"),
+            Map.entry("correo", "varchar(255)!"),
+            Map.entry("nombres", "varchar(100)"),
+            Map.entry("apellidos", "varchar(100)"),
+            Map.entry("password_hash", "varchar(100)!"),
+            Map.entry("rol", "varchar(20)!"),
+            Map.entry("estado", "varchar(20)!"),
+            Map.entry("estudiante_id", "bigint"),
+            Map.entry("creado_en", "datetime(6)!"),
+            Map.entry("actualizado_en", "datetime(6)!"),
+            Map.entry("ultimo_acceso_en", "datetime(6)"));
 
     @Container
     @ServiceConnection

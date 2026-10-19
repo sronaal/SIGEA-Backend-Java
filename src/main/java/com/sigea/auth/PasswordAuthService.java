@@ -124,11 +124,11 @@ public class PasswordAuthService {
 
     private AuthUserView viewOf(UserAccount user) {
         Student student = user.getEstudiante();
-        return new AuthUserView(user.getId(),
-                student == null ? null : student.getNombres(),
-                student == null ? null : student.getApellidos(),
-                user.getCorreo(),
-                user.getRol().name(),
+        String nombres = user.getNombres() != null ? user.getNombres()
+                : student == null ? null : student.getNombres();
+        String apellidos = user.getApellidos() != null ? user.getApellidos()
+                : student == null ? null : student.getApellidos();
+        return new AuthUserView(user.getId(), nombres, apellidos, user.getCorreo(), user.getRol().name(),
                 student == null ? null : student.getId());
     }
 

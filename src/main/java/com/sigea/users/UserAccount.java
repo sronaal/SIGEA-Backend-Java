@@ -21,7 +21,9 @@ import com.sigea.students.Student;
 /**
  * Maps {@code usuarios}: the account of a student or a teacher. The password only lives as a
  * BCrypt hash, the e-mail is the access identifier and the link with the student is optional
- * (a teacher has none). Field-access mapping: Hibernate validates it against the Flyway DDL.
+ * (a teacher has none). The account may carry its own names; when they are absent, the view falls
+ * back to the names of the linked student. Field-access mapping: Hibernate validates it against
+ * the Flyway DDL.
  */
 @Entity
 @Table(name = "usuarios")
@@ -33,6 +35,10 @@ public class UserAccount {
     private Long id;
     @Column(name = "correo", nullable = false, length = 255)
     private String correo;
+    @Column(name = "nombres", length = 100)
+    private String nombres;
+    @Column(name = "apellidos", length = 100)
+    private String apellidos;
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
     @Enumerated(EnumType.STRING)
@@ -55,10 +61,17 @@ public class UserAccount {
     }
 
     public UserAccount(String correo, String passwordHash, UserRole rol, UserStatus estado, Student estudiante) {
+        this(correo, passwordHash, rol, estado, null, null, estudiante);
+    }
+
+    public UserAccount(String correo, String passwordHash, UserRole rol, UserStatus estado, String nombres,
+            String apellidos, Student estudiante) {
         this.correo = correo;
         this.passwordHash = passwordHash;
         this.rol = rol;
         this.estado = estado;
+        this.nombres = nombres;
+        this.apellidos = apellidos;
         this.estudiante = estudiante;
     }
 
@@ -68,6 +81,14 @@ public class UserAccount {
 
     public String getCorreo() {
         return correo;
+    }
+
+    public String getNombres() {
+        return nombres;
+    }
+
+    public String getApellidos() {
+        return apellidos;
     }
 
     public String getPasswordHash() {
