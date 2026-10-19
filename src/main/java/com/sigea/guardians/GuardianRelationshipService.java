@@ -12,6 +12,9 @@ import com.sigea.students.DocumentType;
  * Only relationships with {@code activo = TRUE} count. An unknown document, a student without a
  * relationship and a revoked relationship are indistinguishable: all of them yield an empty
  * result, never an exception.
+ *
+ * <p>{@code link.activo} is the only gate today: {@code estudiantes.estado} is not consulted, so
+ * the behaviour for an {@code INACTIVO} student is still undefined (pending an OTP unit call).
  */
 @Service
 public class GuardianRelationshipService {

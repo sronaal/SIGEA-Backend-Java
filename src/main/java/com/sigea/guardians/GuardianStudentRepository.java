@@ -10,15 +10,17 @@ import com.sigea.students.DocumentType;
 
 /**
  * Read access to {@code estudiantes_acudientes}: the authorized student/guardian relationships.
- * The active relationship is resolved with a single join (students, link, guardian) so the
- * portal never has to distinguish "unknown document" from "no authorized guardian".
+ * The active relationship is resolved with a single join (students, link, guardian). This
+ * repository returns an empty result both for an unknown document and for a student without an
+ * active guardian; the anti-enumeration guarantee is the constant 202 response of the portal
+ * controller, which does not exist yet.
  */
 public interface GuardianStudentRepository extends JpaRepository<GuardianStudentLink, Long> {
 
     /**
      * Relationships still active for the student identified by its document type and number. The
-     * associations are fetched because the caller maps them outside a persistence context
-     * (the service is not transactional on its own).
+     * associations are fetched because the mapping reads the guardian's contact email and has to
+     * work under {@code spring.jpa.open-in-view: false}, with or without an ambient transaction.
      */
     @Query("""
             select link
