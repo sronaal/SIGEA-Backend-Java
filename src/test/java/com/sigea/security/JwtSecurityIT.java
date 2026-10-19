@@ -127,7 +127,10 @@ class JwtSecurityIT {
 
     /**
      * The matcher order matters: the submission route belongs to the student and must be declared
-     * before the teacher wildcard, otherwise the student could never deliver an activity.
+     * before the teacher wildcard, otherwise the student could never deliver an activity. The
+     * professor owns the {@code GET} of the deliveries of an activity, so a student {@code POST}
+     * is authorized on the route and only fails with 405 (the handler of the delivery itself is
+     * not part of this change).
      */
     @Test
     void aStudentTokenReachesTheSubmissionRoute() throws Exception {
@@ -137,7 +140,7 @@ class JwtSecurityIT {
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isMethodNotAllowed());
     }
 
     @Test
