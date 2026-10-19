@@ -7,6 +7,11 @@ spring:
     locations: classpath:db/migration
   jpa:
     show-sql: false
+management:
+  health:
+    mail:
+      # Production delivers the codes through the SMTP relay, so the mail probe is enabled here.
+      enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:true}
 
 sigea:
   mail:

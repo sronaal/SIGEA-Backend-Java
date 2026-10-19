@@ -39,6 +39,12 @@ management:
     web:
       exposure:
         include: health
+  health:
+    mail:
+      # The mail transport is not SMTP everywhere (the `local` profile writes the code to a file
+      # and the tests use a recording double), so probing an SMTP relay by default would take the
+      # whole health endpoint down. Production opts in with MANAGEMENT_HEALTH_MAIL_ENABLED=true.
+      enabled: ${MANAGEMENT_HEALTH_MAIL_ENABLED:false}
 
 # Guardian access (OTP + read-only session).
 sigea:

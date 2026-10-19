@@ -232,7 +232,7 @@ class GuardianAccessIT {
 
     @Test
     void theProfileIsDerivedFromTheToken() throws Exception {
-        withAcademicData();
+        AcademicGroup group = withAcademicData();
         requestCode();
         String token = sessionToken();
 
@@ -245,7 +245,7 @@ class GuardianAccessIT {
                 .andExpect(jsonPath("$.student.documentNumber").value(student.documento()))
                 .andExpect(jsonPath("$.enrollment.academicYear").value(2026))
                 .andExpect(jsonPath("$.enrollment.grade").value("8"))
-                .andExpect(jsonPath("$.enrollment.group").value("A"))
+                .andExpect(jsonPath("$.enrollment.group").value(group.getGrupo()))
                 .andExpect(jsonPath("$.enrollment.period").value(2))
                 .andExpect(jsonPath("$.metrics.generalAverage").value(4.4))
                 .andExpect(jsonPath("$.metrics.averageStatus").value("DEFINITIVE"))
@@ -320,7 +320,7 @@ class GuardianAccessIT {
                 .andExpect(jsonPath("$.activities.length()").value(0));
     }
 
-    private void withAcademicData() {
+    private AcademicGroup withAcademicData() {
         AcademicFixture academic = academicFixture();
         AcademicGroup group = academic.group("8", "A", 2026);
         TeacherAssignment assignment = academic.assignment(group, academic.subject("Matematicas"));
@@ -335,6 +335,7 @@ class GuardianAccessIT {
         academic.attendance(student.student(), assignment, LocalDate.of(2026, 5, 7), AttendanceStatus.PRESENTE);
         academic.attendance(student.student(), assignment, LocalDate.of(2026, 5, 8), AttendanceStatus.AUSENTE);
         academic.activity(assignment, "Tarea 1", LocalDate.of(2026, 5, 22), ActivityStatus.PUBLICADA);
+        return group;
     }
 
     private void requestCode() throws Exception {

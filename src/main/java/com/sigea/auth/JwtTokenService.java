@@ -2,6 +2,7 @@ package com.sigea.auth;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -42,8 +43,10 @@ public class JwtTokenService {
      * @return a signed token for the student/guardian pair, valid for the configured short TTL
      */
     public SessionToken mint(Long estudianteId, Long acudienteId) {
-        Instant issuedAt = Instant.now();
-        Instant expiresAt = issuedAt.plus(expiration);
+        // The `iat`/`exp` claims of a JWT have second granularity, so the instants are truncated
+        // here: the expiration returned to the client is exactly the `exp` carried by the token.
+        Instant issuedAt = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant expiresAt = issuedAt.plus(expiration).truncatedTo(ChronoUnit.SECONDS);
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject(String.valueOf(estudianteId))

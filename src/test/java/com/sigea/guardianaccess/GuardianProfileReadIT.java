@@ -87,8 +87,8 @@ class GuardianProfileReadIT {
         assertThat(readRepository.findActiveEnrollment(student.student().getId()))
                 .hasValueSatisfying(enrollment -> {
                     assertThat(enrollment.period()).isEqualTo(2);
-                    assertThat(enrollment.grade()).isEqualTo("8");
-                    assertThat(enrollment.group()).isEqualTo("A");
+                    assertThat(enrollment.grade()).isEqualTo(group.getGrado());
+                    assertThat(enrollment.group()).isEqualTo(group.getGrupo());
                     assertThat(enrollment.academicYear()).isEqualTo(2026);
                     assertThat(enrollment.groupId()).isEqualTo(group.getId());
                 });

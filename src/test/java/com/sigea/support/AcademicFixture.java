@@ -36,12 +36,17 @@ import com.sigea.submissions.SubmissionRepository;
  *
  * <p>Isolation contract: the test datasource is one shared {@code jdbc:tc} schema reused by every
  * Spring context, so a fixture can never assume an empty table. Subject names carry a run-unique
- * token because {@code asignaturas.nombre} is globally unique.
+ * token because {@code asignaturas.nombre} is globally unique, and every academic group carries
+ * a run-unique group code because {@code (grado, grupo, anio_lectivo)} is globally unique too.
  */
 public class AcademicFixture {
 
     private static final String RUN_TOKEN = UUID.randomUUID().toString().replace("-", "").substring(0, 8);
     private static final AtomicLong SEQUENCE = new AtomicLong();
+    private static final String GROUP_TOKEN = RUN_TOKEN.substring(0, 3);
+    private static final AtomicLong GROUP_SEQUENCE = new AtomicLong();
+    /** `grupos_academicos.grupo` is a `VARCHAR(10)`: 2 + 1 + 3 + 3 characters. */
+    private static final int MAX_GRUPO_BASE_LENGTH = 2;
 
     private final AcademicGroupRepository academicGroupRepository;
     private final SubjectRepository subjectRepository;
@@ -70,7 +75,18 @@ public class AcademicFixture {
     }
 
     public AcademicGroup group(String grado, String grupo, int anioLectivo) {
-        return academicGroupRepository.save(new AcademicGroup(grado, grupo, anioLectivo));
+        return academicGroupRepository.save(new AcademicGroup(grado, uniqueGrupo(grupo), anioLectivo));
+    }
+
+    /**
+     * The `grupos_academicos` unique key is {@code (grado, grupo, anio_lectivo)}, so the group
+     * code carries a run-unique suffix: the test datasource is one shared {@code jdbc:tc} schema
+     * reused by every Spring context, and a group inserted by a non-transactional test would
+     * otherwise collide with the next one. The suffix keeps the code inside {@code VARCHAR(10)}.
+     */
+    private String uniqueGrupo(String grupo) {
+        String base = grupo.length() > MAX_GRUPO_BASE_LENGTH ? grupo.substring(0, MAX_GRUPO_BASE_LENGTH) : grupo;
+        return base + "-" + GROUP_TOKEN + String.format("%03d", GROUP_SEQUENCE.incrementAndGet());
     }
 
     public Subject subject(String nombre) {

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtClaimNames;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
@@ -36,9 +37,15 @@ class JwtTokenServiceTest {
         Jwt jwt = decoder.decode(tokenService.mint(42L, 9L).value());
 
         assertThat(jwt.getSubject()).isEqualTo("42");
-        assertThat(String.valueOf(jwt.getClaim(JwtTokenService.GUARDIAN_ID_CLAIM))).isEqualTo("9");
-        assertThat(jwt.getClaimAsString("scope")).isEqualTo(JwtTokenService.GUARDIAN_SCOPE);
-        assertThat(jwt.getIssuer()).hasToString("sigea");
+        // The numeric claims are decoded as JSON numbers: the assertion pins the identity of the
+        // guardian without assuming the concrete boxed type.
+        Object guardianId = jwt.getClaim(JwtTokenService.GUARDIAN_ID_CLAIM);
+        assertThat(guardianId).isInstanceOf(Number.class);
+        assertThat(((Number) guardianId).longValue()).isEqualTo(9L);
+        Object scope = jwt.getClaim("scope");
+        assertThat(scope).isInstanceOf(String.class);
+        assertThat(scope).isEqualTo(JwtTokenService.GUARDIAN_SCOPE);
+        assertThat(jwt.getClaimAsString(JwtClaimNames.ISS)).isEqualTo("sigea");
         assertThat(jwt.getIssuedAt()).isNotNull();
         assertThat(jwt.getExpiresAt()).isAfter(jwt.getIssuedAt());
     }
