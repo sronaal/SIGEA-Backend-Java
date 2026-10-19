@@ -36,6 +36,15 @@ class AcademicAverageCalculatorTest {
     }
 
     @Test
+    void theWeightedAverageIgnoresTheNullGradesOfTheList() {
+        List<AcademicAverageCalculator.WeightedGrade> grades = List.of(
+                new AcademicAverageCalculator.WeightedGrade(new BigDecimal("4.0"), 40),
+                new AcademicAverageCalculator.WeightedGrade(null, 60));
+
+        assertThat(AcademicAverageCalculator.weightedAverage(grades)).isEqualByComparingTo("4.0");
+    }
+
+    @Test
     void anAverageWithoutGradesIsNull() {
         assertThat(AcademicAverageCalculator.weightedAverage(BigDecimal.ZERO, BigDecimal.ZERO)).isNull();
         assertThat(AcademicAverageCalculator.weightedAverage(null, null)).isNull();

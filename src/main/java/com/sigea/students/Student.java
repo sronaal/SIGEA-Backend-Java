@@ -77,6 +77,10 @@ public class Student {
         return apellidos;
     }
 
+    public String getCorreoInstitucional() {
+        return correoInstitucional;
+    }
+
     public StudentStatus getEstado() {
         return estado;
     }

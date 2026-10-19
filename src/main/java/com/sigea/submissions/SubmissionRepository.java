@@ -21,4 +21,11 @@ public interface SubmissionRepository extends JpaRepository<Submission, Long> {
             """)
     List<Submission> findByActivityIdWithStudent(@Param("activityId") Long activityId);
 
+    /**
+     * @param activityId the activity the student wants to deliver
+     * @param studentId the student of the session
+     * @return whether the student already delivered that activity
+     */
+    boolean existsByActivity_IdAndStudent_Id(Long activityId, Long studentId);
+
 }

@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import com.sigea.academic.AcademicAverageCalculator;
 import com.sigea.guardianaccess.GuardianProfileReadRepository.ActiveEnrollment;
 import com.sigea.guardianaccess.GuardianProfileReadRepository.ActivityItem;
 import com.sigea.guardianaccess.GuardianProfileReadRepository.AttendanceTotals;
@@ -36,8 +37,6 @@ import com.sigea.students.StudentRepository;
  */
 @Service
 public class GuardianProfileService {
-
-    private static final BigDecimal FULL_WEIGHT = BigDecimal.valueOf(100);
 
     private final GuardianProfileReadRepository readRepository;
     private final StudentRepository studentRepository;
@@ -79,16 +78,10 @@ public class GuardianProfileService {
 
     private GuardianProfileResponse.MetricsView metrics(Long estudianteId, Long groupId) {
         WeightedAverage weighted = readRepository.weightedAverage(estudianteId, groupId);
-        BigDecimal generalAverage = null;
-        AverageStatus averageStatus = AverageStatus.UNAVAILABLE;
-        if (weighted.requiredCount() > 0 && weighted.gradedCount() > 0
-                && weighted.ponderationSum().signum() > 0) {
-            generalAverage = weighted.weightedSum()
-                    .divide(weighted.ponderationSum(), 1, RoundingMode.HALF_UP);
-            boolean definitive = weighted.gradedCount() == weighted.requiredCount()
-                    && weighted.totalPonderation().compareTo(FULL_WEIGHT) == 0;
-            averageStatus = definitive ? AverageStatus.DEFINITIVE : AverageStatus.PROVISIONAL;
-        }
+        BigDecimal generalAverage = AcademicAverageCalculator.weightedAverage(weighted.weightedSum(),
+                weighted.ponderationSum());
+        AverageStatus averageStatus = guardianStatus(AcademicAverageCalculator.status((int) weighted.gradedCount(),
+                (int) weighted.requiredCount(), weighted.totalPonderation().intValue()));
 
         AttendanceTotals attendance = readRepository.attendanceTotals(estudianteId, groupId);
         Integer attendancePercentage = null;
@@ -103,6 +96,14 @@ public class GuardianProfileService {
 
         return new GuardianProfileResponse.MetricsView(generalAverage, averageStatus, attendancePercentage,
                 attendanceStatus);
+    }
+
+    private static AverageStatus guardianStatus(com.sigea.academic.AverageStatus status) {
+        return switch (status) {
+            case DEFINITIVE -> AverageStatus.DEFINITIVE;
+            case PROVISIONAL -> AverageStatus.PROVISIONAL;
+            case UNAVAILABLE -> AverageStatus.UNAVAILABLE;
+        };
     }
 
     private List<GuardianProfileResponse.ActivityView> activities(Long estudianteId, Long groupId) {
