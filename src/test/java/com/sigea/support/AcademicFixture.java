@@ -97,6 +97,11 @@ public class AcademicFixture {
         return teacherAssignmentRepository.save(new TeacherAssignment(null, group, subject));
     }
 
+    /** A teaching assignment owned by a professor account. */
+    public TeacherAssignment assignment(Long profesorId, AcademicGroup group, Subject subject) {
+        return teacherAssignmentRepository.save(new TeacherAssignment(profesorId, group, subject));
+    }
+
     public Enrollment enrollment(Student student, AcademicGroup group, int periodo, EnrollmentStatus estado) {
         return enrollmentRepository.save(new Enrollment(student, group, periodo, estado));
     }
