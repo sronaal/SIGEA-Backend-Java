@@ -3,6 +3,7 @@ package com.sigea.guardians;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Optional;
+import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,7 +11,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.students.DocumentType;
+import com.sigea.students.Student;
 import com.sigea.students.StudentRepository;
+import com.sigea.students.StudentStatus;
 import com.sigea.support.AuthFixture;
 
 /**
@@ -77,6 +80,37 @@ class GuardianRelationshipIT {
                 guardianRelationshipService.resolveActive(DocumentType.REGISTRO_CIVIL, "9999999999");
 
         assertThat(resolved).isEmpty();
+    }
+
+    @Test
+    void theOldestRelationshipWinsWhenSeveralGuardiansAreAuthorized() {
+        AuthFixture fixture = fixture();
+        AuthFixture.StudentFixture student = fixture.student(DocumentType.CEDULA_CIUDADANIA);
+        AuthFixture.GuardianFixture firstGuardian = fixture.guardian("María", "Pérez");
+        fixture.link(student, firstGuardian, true);
+        AuthFixture.GuardianFixture secondGuardian = fixture.guardian("Carlos", "Ramírez");
+        fixture.link(student, secondGuardian, true);
+
+        Optional<ActiveGuardianRelationship> resolved = resolve(DocumentType.CEDULA_CIUDADANIA, student.documento());
+
+        assertThat(resolved).isPresent();
+        assertThat(resolved.orElseThrow().guardianId()).isEqualTo(firstGuardian.guardian().getId());
+        assertThat(resolved.orElseThrow().contactEmail()).isEqualTo(firstGuardian.correoContacto());
+    }
+
+    @Test
+    void theStateOfTheStudentIsNotConsulted() {
+        AuthFixture fixture = fixture();
+        String documento = "INACT" + UUID.randomUUID().toString().replace("-", "").substring(0, 8);
+        Student inactive = studentRepository.save(new Student(DocumentType.CEDULA_CIUDADANIA, documento, "Ana",
+                "Restrepo", null, StudentStatus.INACTIVO));
+        AuthFixture.GuardianFixture guardian = fixture.guardian("María", "Pérez");
+        fixture.link(new AuthFixture.StudentFixture(inactive, documento), guardian, true);
+
+        Optional<ActiveGuardianRelationship> resolved = resolve(DocumentType.CEDULA_CIUDADANIA, documento);
+
+        assertThat(resolved).isPresent();
+        assertThat(resolved.orElseThrow().guardianId()).isEqualTo(guardian.guardian().getId());
     }
 
     @Test

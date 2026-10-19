@@ -34,4 +34,10 @@ public interface GuardianStudentRepository extends JpaRepository<GuardianStudent
             """)
     List<GuardianStudentLink> findActiveByStudentDocument(@Param("tipoDocumento") DocumentType tipoDocumento,
             @Param("numeroDocumento") String numeroDocumento);
+
+    /**
+     * Whether the student/guardian pair still has an active relationship. It revalidates the
+     * session of a guardian whose link was revoked after the OTP was verified.
+     */
+    long countByStudentIdAndGuardianIdAndActivoTrue(Long studentId, Long guardianId);
 }

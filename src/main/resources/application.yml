@@ -13,6 +13,8 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+    # Prod-safe by default: the local seed (db/seed) is only added by the `local` profile.
+    locations: classpath:db/migration
   jackson:
     # Boot 4.1.1 ships Jackson 3, where WRITE_DATES_AS_TIMESTAMPS moved from
     # SerializationFeature to DateTimeFeature; the Boot 3 key
@@ -20,9 +22,40 @@ spring:
     datatype:
       datetime:
         write-dates-as-timestamps: false
+  mail:
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:25}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      mail:
+        smtp:
+          auth: ${MAIL_SMTP_AUTH:false}
+          starttls:
+            enable: ${MAIL_SMTP_STARTTLS:false}
 
 management:
   endpoints:
     web:
       exposure:
         include: health
+
+# Guardian access (OTP + read-only session).
+sigea:
+  jwt:
+    issuer: ${SIGEA_JWT_ISSUER:sigea}
+    # Short-lived guardian session (15 minutes); there is no refresh token.
+    expiration-ms: ${GUARDIAN_JWT_EXPIRATION_MS:900000}
+  otp:
+    length: 6
+    ttl-seconds: 300
+    max-attempts: 5
+    resend-cooldown-seconds: 60
+    # Mandatory: the OTP hashes are useless without the server side secret.
+    hash-secret: ${OTP_HASH_SECRET}
+  mail:
+    # The transport is chosen by profile: `local` (application-local.yml) writes the code to a
+    # file, `prod` (application-prod.yml) uses the SMTP relay and the tests use the recording
+    # double of the test sources.
+    from: ${MAIL_FROM:sigea@localhost}
+    local-output-directory: ${MAIL_LOCAL_OUTPUT_DIRECTORY:target/local-otp}

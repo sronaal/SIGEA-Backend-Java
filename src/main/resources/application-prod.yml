@@ -2,5 +2,13 @@ spring:
   config:
     activate:
       on-profile: prod
+  flyway:
+    # Explicit: the seed never reaches production.
+    locations: classpath:db/migration
   jpa:
     show-sql: false
+
+sigea:
+  mail:
+    # Production delivers the codes through the SMTP relay.
+    transport: ${MAIL_TRANSPORT:smtp}

@@ -2,15 +2,25 @@ package com.sigea.security;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+
+import com.sigea.auth.JwtTokenService;
 
 /**
  * Req 6: default-deny REST security. The allow-list keeps the actuator health probe and the
  * OpenAPI/Swagger documentation public (the custom chain replaces Boot's management default,
  * which is why health must be permitted explicitly); everything else requires authentication.
+ *
+ * <p>Guardian access adds exactly two public routes (the OTP request and its verification) and
+ * one scope-protected route (the academic profile). The bearer tokens are validated by the
+ * resource server, and both the 401 and the 403 keep rendering the central {@code ApiError}
+ * contract.
  */
 @Configuration
 public class SecurityConfig {
@@ -22,6 +32,10 @@ public class SecurityConfig {
             "/swagger-ui/**",
             "/swagger-ui.html",
     };
+
+    private static final String GUARDIAN_REQUEST = "/api/v1/guardian-access/request";
+    private static final String GUARDIAN_VERIFY = "/api/v1/guardian-access/verify";
+    private static final String GUARDIAN_PROFILE = "/api/v1/guardian-access/profile";
 
     @Bean
     SecurityFilterChain securityFilterChain(
@@ -35,11 +49,32 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
+                        .requestMatchers(HttpMethod.POST, GUARDIAN_REQUEST, GUARDIAN_VERIFY).permitAll()
+                        .requestMatchers(HttpMethod.GET, GUARDIAN_PROFILE)
+                        .hasAuthority("SCOPE_" + JwtTokenService.GUARDIAN_SCOPE)
                         .anyRequest().authenticated())
                 .exceptionHandling(handling -> handling
                         .authenticationEntryPoint(authenticationEntryPoint)
+                        .accessDeniedHandler(accessDeniedHandler))
+                .oauth2ResourceServer(resourceServer -> resourceServer
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
+                        .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler));
         return http.build();
+    }
+
+    /**
+     * Maps the {@code scope} claim to {@code SCOPE_} authorities, so the guardian scope becomes
+     * {@code SCOPE_GUARDIAN_READONLY}.
+     */
+    @Bean
+    JwtAuthenticationConverter jwtAuthenticationConverter() {
+        JwtGrantedAuthoritiesConverter authoritiesConverter = new JwtGrantedAuthoritiesConverter();
+        authoritiesConverter.setAuthoritiesClaimName("scope");
+        authoritiesConverter.setAuthorityPrefix("SCOPE_");
+        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
+        converter.setJwtGrantedAuthoritiesConverter(authoritiesConverter);
+        return converter;
     }
 
 }

@@ -53,6 +53,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
                 status != null ? status.getReasonPhrase() : INTERNAL_ERROR_MESSAGE, headers, request);
     }
 
+    @ExceptionHandler(ApiException.class)
+    public ResponseEntity<Object> handleApiException(ApiException exception, WebRequest request) {
+        return build(exception.getStatus(), exception.getErrorCode(), exception.getMessage(), HttpHeaders.EMPTY,
+                request);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Object> handleUnexpected(Exception exception, WebRequest request) {
         log.error("Unhandled exception handling {}", request.getDescription(true), exception);

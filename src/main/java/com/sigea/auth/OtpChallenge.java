@@ -45,4 +45,68 @@ public class OtpChallenge {
         }
     }
 
+    protected OtpChallenge() {
+    }
+
+    public OtpChallenge(Long estudianteId, Long acudienteId, String codigoHash, LocalDateTime expiraEn,
+            LocalDateTime creadoEn) {
+        this.estudianteId = estudianteId;
+        this.acudienteId = acudienteId;
+        this.codigoHash = codigoHash;
+        this.expiraEn = expiraEn;
+        this.creadoEn = creadoEn;
+        this.intentos = 0;
+        this.consumido = false;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public Long getEstudianteId() {
+        return estudianteId;
+    }
+
+    public Long getAcudienteId() {
+        return acudienteId;
+    }
+
+    public String getCodigoHash() {
+        return codigoHash;
+    }
+
+    public LocalDateTime getExpiraEn() {
+        return expiraEn;
+    }
+
+    public LocalDateTime getCreadoEn() {
+        return creadoEn;
+    }
+
+    public int getIntentos() {
+        return intentos;
+    }
+
+    public boolean isConsumido() {
+        return consumido;
+    }
+
+    /** Counts one failed verification attempt. */
+    public void registerFailedAttempt() {
+        this.intentos++;
+    }
+
+    /** Marks the challenge as used: single use, it never grants a second session. */
+    public void consume() {
+        this.consumido = true;
+    }
+
+    /**
+     * Invalidates a pending challenge when a new code is issued. The table has no {@code estado}
+     * column, so an invalidated challenge is stored as consumed.
+     */
+    public void invalidate() {
+        this.consumido = true;
+    }
+
 }

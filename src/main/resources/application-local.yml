@@ -2,5 +2,14 @@ spring:
   config:
     activate:
       on-profile: local
+  flyway:
+    # The only profile that applies the local seed (V900__semilla_local.sql).
+    locations: classpath:db/migration,classpath:db/seed
   jpa:
     show-sql: true
+
+sigea:
+  mail:
+    # The local profile never talks to an SMTP server by default: the code is written to a local
+    # file. MAIL_TRANSPORT may still be overridden to `smtp` when a local relay is available.
+    transport: ${MAIL_TRANSPORT:local}

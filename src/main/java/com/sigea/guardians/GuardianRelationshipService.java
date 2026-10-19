@@ -15,6 +15,10 @@ import com.sigea.students.DocumentType;
  *
  * <p>{@code link.activo} is the only gate today: {@code estudiantes.estado} is not consulted, so
  * the behaviour for an {@code INACTIVO} student is still undefined (pending an OTP unit call).
+ *
+ * <p>Provisioning rule: a student may have up to two authorized guardians, and the oldest
+ * relationship (the first registered one) wins the resolution. The limit is a provisioning
+ * convention, not a database constraint, so the schema does not enforce it.
  */
 @Service
 public class GuardianRelationshipService {
@@ -41,5 +45,17 @@ public class GuardianRelationshipService {
         Guardian guardian = link.getGuardian();
         return new ActiveGuardianRelationship(link.getStudent().getId(), guardian.getId(),
                 guardian.getCorreoContacto());
+    }
+
+    /**
+     * Revalidates the relationship of a validated session: a revoked link is not active anymore
+     * and the guardian loses the access to that student.
+     *
+     * <p>Same rule as {@link #resolveActive}: {@code link.activo} is the only gate, the state of
+     * the student is not consulted.
+     */
+    @Transactional(readOnly = true)
+    public boolean isActive(Long studentId, Long guardianId) {
+        return guardianStudentRepository.countByStudentIdAndGuardianIdAndActivoTrue(studentId, guardianId) > 0;
     }
 }
