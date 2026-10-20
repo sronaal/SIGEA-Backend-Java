@@ -5,6 +5,9 @@ spring:
   flyway:
     # The only profile that applies the local seed (V900__semilla_local.sql).
     locations: classpath:db/migration,classpath:db/seed
+    # Schema migrations are versioned below the local seed (V900+). A database created before a
+    # new schema migration therefore needs out-of-order execution in this profile only.
+    out-of-order: true
   jpa:
     show-sql: true
 
