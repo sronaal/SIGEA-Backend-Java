@@ -1,0 +1,44 @@
+# SIGEA local database.
+# Usage:
+#   docker compose up -d
+#   docker compose logs -f mysql
+#
+# Override any value with a local `.env` file or the shell environment, e.g.:
+#   MYSQL_PORT=3307 docker compose up -d
+#
+# The database and the application user are created on the first start only.
+# Flyway owns the schema: never create tables by hand.
+
+services:
+  mysql:
+    image: mysql:8.0.36
+    container_name: sigea-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-sigea}
+      MYSQL_USER: ${MYSQL_USER:-sigea_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-sigea_local}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - sigea_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      # The first start initializes the data directory; on slow disks this can take
+      # several minutes, so failures during this window do not mark the service unhealthy.
+      start_period: 240s
+
+volumes:
+  sigea_mysql_data:
+    name: sigea_mysql_data
