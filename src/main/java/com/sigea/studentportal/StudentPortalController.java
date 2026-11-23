@@ -5,6 +5,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -20,6 +21,7 @@ import com.sigea.studentportal.dto.StudentGradesResponse;
 import com.sigea.studentportal.dto.StudentProfileResponse;
 import com.sigea.studentportal.dto.StudentSubmissionsResponse;
 import com.sigea.studentportal.dto.SubmissionCreateRequest;
+import com.sigea.studentportal.dto.SubmissionUpdateRequest;
 
 import jakarta.validation.Valid;
 
@@ -80,6 +82,13 @@ public class StudentPortalController {
             @Valid @RequestBody SubmissionCreateRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(studentPortalService.submit(activityId, studentId(jwt), request));
+    }
+
+    /** Replaces the content and/or the file reference of a delivery that is not graded yet. */
+    @PatchMapping("/api/v1/students/me/deliveries/{submissionId}")
+    public ResponseEntity<StudentSubmissionsResponse.SubmissionView> resubmit(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long submissionId, @Valid @RequestBody SubmissionUpdateRequest request) {
+        return ResponseEntity.ok(studentPortalService.resubmit(submissionId, studentId(jwt), request));
     }
 
     private static Long studentId(Jwt jwt) {

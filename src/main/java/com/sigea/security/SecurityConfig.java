@@ -40,6 +40,7 @@ public class SecurityConfig {
 
     private static final String LOGIN = "/api/v1/auth/login";
     private static final String SESSION_IDENTITY = "/api/v1/auth/me";
+    private static final String FILE_CONTENT = "/api/v1/files/**";
 
     private static final String STUDENT_SCOPE = "SCOPE_" + JwtTokenService.STUDENT_SCOPE;
     private static final String TEACHER_SCOPE = "SCOPE_" + JwtTokenService.TEACHER_SCOPE;
@@ -61,6 +62,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, LOGIN).permitAll()
                         .requestMatchers(HttpMethod.GET, SESSION_IDENTITY).hasAnyAuthority(STUDENT_SCOPE,
                                 TEACHER_SCOPE)
+                        // Delivery attachments: both roles may reach the endpoint and the access
+                        // resolver decides over their own deliveries or assignments.
+                        .requestMatchers(FILE_CONTENT).hasAnyAuthority(STUDENT_SCOPE, TEACHER_SCOPE)
                         .requestMatchers("/api/v1/students/**").hasAuthority(STUDENT_SCOPE)
                         // The delivery of an activity belongs to the student and must be declared
                         // BEFORE the teacher wildcard: the first matching matcher wins.

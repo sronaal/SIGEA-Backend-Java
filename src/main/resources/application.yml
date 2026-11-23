@@ -15,6 +15,11 @@ spring:
     enabled: true
     # Prod-safe by default: the local seed (db/seed) is only added by the `local` profile.
     locations: classpath:db/migration
+  servlet:
+    multipart:
+      # Delivery attachment contract: up to 5 files of 10 MB per request.
+      max-file-size: 10MB
+      max-request-size: 60MB
   jackson:
     # Boot 4.1.1 ships Jackson 3, where WRITE_DATES_AS_TIMESTAMPS moved from
     # SerializationFeature to DateTimeFeature; the Boot 3 key
@@ -48,6 +53,9 @@ management:
 
 # Guardian access (OTP + read-only session).
 sigea:
+  storage:
+    # Root of the delivery attachments. Relative paths resolve against the process working directory.
+    location: ${SIGEA_STORAGE_LOCATION:uploads}
   jwt:
     issuer: ${SIGEA_JWT_ISSUER:sigea}
     # Short-lived guardian session (15 minutes); there is no refresh token.

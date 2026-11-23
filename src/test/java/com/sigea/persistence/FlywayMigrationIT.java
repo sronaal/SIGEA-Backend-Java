@@ -91,7 +91,10 @@ class FlywayMigrationIT {
                         "entregas_actividades",
                         "evaluaciones",
                         "calificaciones",
-                        "usuarios");
+                        "usuarios",
+                        "archivos",
+                        "entrega_archivos",
+                        "actividad_archivos");
     }
 
     @Test

@@ -62,12 +62,16 @@ class AcademicSchemaIT {
                     "creado_en", "datetime(6)!", "actualizado_en", "datetime(6)!"),
             "actividades", Map.of(
                     "id", "bigint!", "asignacion_id", "bigint!", "titulo", "varchar(150)!",
+                    "tipo", "varchar(20)!", "ponderacion", "int",
                     "descripcion", "text", "fecha_limite", "date", "estado", "varchar(20)!",
-                    "creado_en", "datetime(6)!"),
-            "entregas_actividades", Map.of(
-                    "id", "bigint!", "actividad_id", "bigint!", "estudiante_id", "bigint!",
-                    "contenido", "text", "archivo_ref", "varchar(255)", "fecha_entrega", "datetime(6)",
-                    "nota", "decimal(2,1)", "observacion", "varchar(500)", "creado_en", "datetime(6)!"));
+                    "creado_en", "datetime(6)!", "actualizado_en", "datetime(6)"),
+            "entregas_actividades", Map.ofEntries(
+                    Map.entry("id", "bigint!"), Map.entry("actividad_id", "bigint!"),
+                    Map.entry("estudiante_id", "bigint!"), Map.entry("contenido", "text"),
+                    Map.entry("archivo_ref", "varchar(255)"), Map.entry("fecha_entrega", "datetime(6)"),
+                    Map.entry("nota", "decimal(2,1)"), Map.entry("observacion", "varchar(500)"),
+                    Map.entry("creado_en", "datetime(6)!"), Map.entry("actualizado_en", "datetime(6)"),
+                    Map.entry("calificado_en", "datetime(6)"), Map.entry("calificado_por", "bigint")));
 
     /**
      * Expected unique keys: table, index name and the ordered list of columns it covers.

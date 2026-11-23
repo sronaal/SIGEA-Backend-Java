@@ -13,6 +13,7 @@ import com.sigea.academic.AcademicGroup;
 import com.sigea.academic.AverageStatus;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.activities.ActivityStatus;
+import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
 import com.sigea.assessments.AssessmentRepository;
 import com.sigea.common.exception.ApiException;
@@ -148,8 +149,9 @@ public class TeacherWorkspaceService {
     }
 
     private static ActivityView toActivityView(ActivitySummary summary) {
+        ActivityType type = summary.type() != null ? ActivityType.valueOf(summary.type()) : ActivityType.TAREA;
         return new ActivityView(summary.activityId(), summary.title(), summary.description(), summary.dueDate(),
-                ActivityStatus.valueOf(summary.status()));
+                ActivityStatus.valueOf(summary.status()), type, null);
     }
 
     private static AssessmentView toAssessmentView(AssessmentSummary summary) {

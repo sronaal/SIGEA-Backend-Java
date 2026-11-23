@@ -14,7 +14,7 @@ import com.sigea.submissions.SubmissionStatus;
 public record StudentActivitiesResponse(List<ActivityView> activities) {
 
     public record ActivityView(Long id, String title, String subject, LocalDate dueDate, String description,
-            SubmissionStatus status, BigDecimal grade, String feedback) {
+            SubmissionStatus status, BigDecimal grade, String feedback, Long submissionId) {
     }
 
 }

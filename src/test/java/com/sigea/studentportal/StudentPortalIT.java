@@ -1,7 +1,9 @@
 package com.sigea.studentportal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -284,11 +286,17 @@ class StudentPortalIT {
                 .andExpect(jsonPath("$.activities[0].status").value("CALIFICADA"))
                 .andExpect(jsonPath("$.activities[0].grade").value(4.5))
                 .andExpect(jsonPath("$.activities[0].feedback").value("Buen desarrollo del argumento."))
+                // The delivery id lets the screen reach the attachments without a second round trip.
+                .andExpect(jsonPath("$.activities[0].submissionId")
+                        .value(submissionOf(gradedActivity).getId()))
                 .andExpect(jsonPath("$.activities[1].id").value(submittedActivity.getId()))
                 .andExpect(jsonPath("$.activities[1].status").value("ENTREGADA"))
                 .andExpect(jsonPath("$.activities[1].grade").doesNotExist())
+                .andExpect(jsonPath("$.activities[1].submissionId")
+                        .value(submissionOf(submittedActivity).getId()))
                 .andExpect(jsonPath("$.activities[2].id").value(pendingActivity.getId()))
-                .andExpect(jsonPath("$.activities[2].status").value("PENDIENTE"));
+                .andExpect(jsonPath("$.activities[2].status").value("PENDIENTE"))
+                .andExpect(jsonPath("$.activities[2].submissionId").value(nullValue()));
     }
 
     // ---------------------------------------------------------------- submissions
@@ -408,6 +416,125 @@ class StudentPortalIT {
         assertThat(deliveries).isZero();
     }
 
+    // -------------------------------------------------------------- resubmission
+
+    @Test
+    void theStudentResubmitsAnUngradedDeliveryBeforeTheDueDate() throws Exception {
+        Activity futureActivity = academic.activity(ownAssignment, "Taller futuro",
+                LocalDate.now().plusDays(3), ActivityStatus.PUBLICADA);
+        Submission delivery = submissionRepository.save(new Submission(futureActivity, juan,
+                "Primera version", null, LocalDateTime.now(), null, null));
+
+        Submission before = submissionRepository.findById(delivery.getId()).orElseThrow();
+        LocalDateTime deliveryMoment = before.getFechaEntrega();
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/" + delivery.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contenido\":\"Version corregida\",\"archivoRef\":\"informe-v2.pdf\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(delivery.getId()))
+                .andExpect(jsonPath("$.activityId").value(futureActivity.getId()))
+                .andExpect(jsonPath("$.status").value("ENTREGADA"))
+                .andExpect(jsonPath("$.grade").doesNotExist());
+
+        Submission persisted = submissionRepository.findById(delivery.getId()).orElseThrow();
+        assertThat(persisted.getContenido()).isEqualTo("Version corregida");
+        assertThat(persisted.getArchivoRef()).isEqualTo("informe-v2.pdf");
+        assertThat(persisted.getActualizadoEn()).isNotNull();
+        assertThat(persisted.getFechaEntrega()).isEqualTo(deliveryMoment);
+    }
+
+    @Test
+    void theStudentMaySendOnlyThePartThatChanged() throws Exception {
+        Activity futureActivity = academic.activity(ownAssignment, "Taller parcial",
+                LocalDate.now().plusDays(3), ActivityStatus.PUBLICADA);
+        Submission delivery = submissionRepository.save(new Submission(futureActivity, juan,
+                "Contenido original", "original.pdf", LocalDateTime.now(), null, null));
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/" + delivery.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contenido\":\"Contenido corregido\"}"))
+                .andExpect(status().isOk());
+
+        Submission persisted = submissionRepository.findById(delivery.getId()).orElseThrow();
+        assertThat(persisted.getContenido()).isEqualTo("Contenido corregido");
+        assertThat(persisted.getArchivoRef()).isEqualTo("original.pdf");
+    }
+
+    @Test
+    void aGradedDeliveryIsFrozen() throws Exception {
+        Submission graded = submissionOf(gradedActivity);
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/" + graded.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contenido\":\"Intento de cambio\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("SUBMISSION_ALREADY_GRADED"));
+
+        Submission persisted = submissionRepository.findById(graded.getId()).orElseThrow();
+        assertThat(persisted.getContenido()).isEqualTo("Contenido calificado");
+    }
+
+    @Test
+    void aDeliveryOfAPassedDueDateIsFrozen() throws Exception {
+        // submittedActivity was due on 2026-05-20, in the past for every run of this suite.
+        Submission late = submissionOf(submittedActivity);
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/" + late.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contenido\":\"Entrega tardia\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("SUBMISSION_DEADLINE_PASSED"));
+    }
+
+    @Test
+    void aDeliveryOfAnotherStudentIsNotFound() throws Exception {
+        Student pedro = student("Pedro", "Paz", null);
+        Submission foreign = submissionRepository.save(new Submission(pendingActivity, pedro,
+                "Entrega de Pedro", null, LocalDateTime.now(), null, null));
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/" + foreign.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contenido\":\"Intento ajeno\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.error").value("RESOURCE_NOT_FOUND"));
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/999999")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"contenido\":\"Intento fantasma\"}"))
+                .andExpect(status().isNotFound());
+
+        assertThat(submissionRepository.findById(foreign.getId()).orElseThrow().getContenido())
+                .isEqualTo("Entrega de Pedro");
+    }
+
+    @Test
+    void anEmptyResubmissionIsRejected() throws Exception {
+        Activity futureActivity = academic.activity(ownAssignment, "Taller vacio",
+                LocalDate.now().plusDays(3), ActivityStatus.PUBLICADA);
+        Submission delivery = submissionRepository.save(new Submission(futureActivity, juan,
+                "Contenido original", null, LocalDateTime.now(), null, null));
+
+        mockMvc.perform(patch("/api/v1/students/me/deliveries/" + delivery.getId())
+                        .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.error").value("VALIDATION_ERROR"));
+
+        assertThat(submissionRepository.findById(delivery.getId()).orElseThrow().getContenido())
+                .isEqualTo("Contenido original");
+    }
+
     // ------------------------------------------------------------------ security
 
     @Test
@@ -493,8 +620,16 @@ class StudentPortalIT {
                 correoInstitucional, StudentStatus.ACTIVO));
     }
 
-    private void expectBadRequest(String body) throws Exception {
-        mockMvc.perform(post("/api/v1/activities/" + pendingActivity.getId() + "/submissions")
+    /** The delivery of Juan for the given activity, as stored by {@link #givenWorld()}. */
+    private Submission submissionOf(Activity activity) {
+        return submissionRepository.findAll().stream()
+                .filter(submission -> submission.getActivity().getId().equals(activity.getId())
+                        && submission.getStudent().getId().equals(juan.getId()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private void expectBadRequest(String body) throws Exception {        mockMvc.perform(post("/api/v1/activities/" + pendingActivity.getId() + "/submissions")
                         .header(HttpHeaders.AUTHORIZATION, bearer(juanAccount, juan))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))

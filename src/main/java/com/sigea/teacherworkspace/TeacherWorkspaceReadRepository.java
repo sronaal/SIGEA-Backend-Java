@@ -44,7 +44,7 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
     }
 
     /** An activity of the assignment, in draft or published state. */
-    record ActivitySummary(Long activityId, String title, String description, LocalDate dueDate, String status) {
+    record ActivitySummary(Long activityId, String title, String type, String description, LocalDate dueDate, String status) {
     }
 
     /** An assessment of the assignment with its weight and whether it still counts. */
@@ -97,7 +97,7 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
             @Param("assignmentId") Long assignmentId);
 
     @Query(value = """
-            SELECT act.id, act.titulo, act.descripcion, act.fecha_limite, act.estado
+            SELECT act.id, act.titulo, act.tipo, act.descripcion, act.fecha_limite, act.estado
               FROM actividades act
              WHERE act.asignacion_id = :assignmentId
              ORDER BY act.fecha_limite ASC, act.id ASC
@@ -157,7 +157,7 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
     default List<ActivitySummary> activitiesOf(Long assignmentId) {
         return findActivityRows(assignmentId).stream()
                 .map(row -> new ActivitySummary(asLong(row[0]), (String) row[1], (String) row[2],
-                        asLocalDate(row[3]), (String) row[4]))
+                        (String) row[3], asLocalDate(row[4]), (String) row[5]))
                 .toList();
     }
 

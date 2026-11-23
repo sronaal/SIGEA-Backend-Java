@@ -18,6 +18,7 @@ import com.sigea.academic.TeacherAssignmentRepository;
 import com.sigea.activities.Activity;
 import com.sigea.activities.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
+import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
 import com.sigea.assessments.AssessmentRepository;
 import com.sigea.attendance.Attendance;
@@ -123,7 +124,7 @@ public class AcademicFixture {
     public Activity activity(TeacherAssignment assignment, String titulo, LocalDate fechaLimite,
             ActivityStatus estado) {
         return activityRepository.save(new Activity(assignment, titulo, "Descripcion de la actividad",
-                fechaLimite, estado));
+                fechaLimite, estado, ActivityType.TAREA));
     }
 
     public Submission submission(Activity activity, Student student, BigDecimal nota) {

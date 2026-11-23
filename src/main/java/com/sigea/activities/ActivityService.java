@@ -39,9 +39,11 @@ public class ActivityService {
     @Transactional
     public ActivityView create(Long assignmentId, Long professorId, ActivityCreateRequest request) {
         TeacherAssignment assignment = assignmentGuard.requireOwned(assignmentId, professorId);
-        Activity activity = activityRepository.save(new Activity(assignment, request.title(),
-                request.description(), request.dueDate(), request.status()));
-        return toView(activity);
+        ActivityType type = request.type() != null ? request.type() : ActivityType.TAREA;
+        Activity activity = new Activity(assignment, request.title(),
+                request.description(), request.dueDate(), request.status(), type);
+        activity.setPonderacion(request.weight());
+        return toView(activityRepository.save(activity));
     }
 
     /**
@@ -84,7 +86,8 @@ public class ActivityService {
 
     static ActivityView toView(Activity activity) {
         return new ActivityView(activity.getId(), activity.getTitulo(), activity.getDescripcion(),
-                activity.getFechaLimite(), activity.getEstado());
+                activity.getFechaLimite(), activity.getEstado(), activity.getTipo(),
+                activity.getPonderacion());
     }
 
 }

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.sigea.common.response.ApiError;
@@ -28,6 +29,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     public static final String VALIDATION_ERROR = "VALIDATION_ERROR";
     public static final String INTERNAL_ERROR = "INTERNAL_ERROR";
+    public static final String FILE_TOO_LARGE = "FILE_TOO_LARGE";
 
     private static final String VALIDATION_FALLBACK_MESSAGE = "Request validation failed.";
     private static final String INTERNAL_ERROR_MESSAGE = "An unexpected error occurred. Please try again later.";
@@ -57,6 +59,18 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<Object> handleApiException(ApiException exception, WebRequest request) {
         return build(exception.getStatus(), exception.getErrorCode(), exception.getMessage(), HttpHeaders.EMPTY,
                 request);
+    }
+
+    /**
+     * The container rejects an upload that exceeds the configured multipart limits before the
+     * controller runs; the client still deserves the central contract, as a 400 rather than the
+     * framework 413.
+     */
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(
+            MaxUploadSizeExceededException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return build(HttpStatus.BAD_REQUEST, FILE_TOO_LARGE,
+                "The uploaded file exceeds the maximum allowed size of 10 MB.", headers, request);
     }
 
     @ExceptionHandler(Exception.class)

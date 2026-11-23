@@ -8,4 +8,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
  * standard CRUD operations.
  */
 public interface StudentRepository extends JpaRepository<Student, Long> {
+
+
+    
 }

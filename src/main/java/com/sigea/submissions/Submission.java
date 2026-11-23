@@ -22,8 +22,9 @@ import com.sigea.students.Student;
  * Maps {@code entregas_actividades}: the delivery of a student for an activity. The state is
  * derived (no column): no row means {@code PENDIENTE}, a row without grade means
  * {@code ENTREGADA} and a row with grade means {@code CALIFICADA}. The content is a
- * {@code TEXT} column mapped as a plain string; the audit column has no database default, so the
- * lifecycle callback owns it.
+ * {@code TEXT} column mapped as a plain string; the audit columns are owned by the domain
+ * operations ({@link #grade} and {@link #resubmit}), and the creation column by the lifecycle
+ * callback.
  */
 @Entity
 @Table(name = "entregas_actividades")
@@ -51,6 +52,12 @@ public class Submission {
     private String observacion;
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
+    @Column(name = "actualizado_en")
+    private LocalDateTime actualizadoEn;
+    @Column(name = "calificado_en")
+    private LocalDateTime calificadoEn;
+    @Column(name = "calificado_por")
+    private Long calificadoPor;
 
     protected Submission() {
     }
@@ -98,17 +105,52 @@ public class Submission {
         return observacion;
     }
 
+    public LocalDateTime getActualizadoEn() {
+        return actualizadoEn;
+    }
+
+    public LocalDateTime getCalificadoEn() {
+        return calificadoEn;
+    }
+
+    public Long getCalificadoPor() {
+        return calificadoPor;
+    }
+
     /**
-     * Grades the delivery: the grade and the feedback of the professor. A grade turns the derived
-     * state of the delivery into {@code CALIFICADA}. The grade is only mutable through this domain
-     * operation, so no caller can bypass the rule of one grade per delivery.
+     * Grades the delivery: the grade, the feedback of the professor and the audit of the grading.
+     * A grade turns the derived state of the delivery into {@code CALIFICADA}. The grade is only
+     * mutable through this domain operation, so no caller can bypass the rule of one grade per
+     * delivery, and every grading leaves the professor and the instant behind.
      *
      * @param nota the grade between 0.0 and 5.0 with one decimal
      * @param observacion the feedback of the professor
+     * @param calificadoPor the account of the professor that grades the delivery
      */
-    public void grade(BigDecimal nota, String observacion) {
+    public void grade(BigDecimal nota, String observacion, Long calificadoPor) {
         this.nota = Objects.requireNonNull(nota, "nota");
         this.observacion = observacion;
+        this.calificadoEn = LocalDateTime.now();
+        this.calificadoPor = calificadoPor;
+        this.actualizadoEn = this.calificadoEn;
+    }
+
+    /**
+     * Updates the content and/or the file reference of the delivery and refreshes the audit
+     * instant. A {@code null} argument keeps the previous value, so the student may send only the
+     * part of the delivery that changed.
+     *
+     * @param contenido the new content, or {@code null} to keep the current one
+     * @param archivoRef the new file reference, or {@code null} to keep the current one
+     */
+    public void resubmit(String contenido, String archivoRef) {
+        if (contenido != null) {
+            this.contenido = contenido;
+        }
+        if (archivoRef != null) {
+            this.archivoRef = archivoRef;
+        }
+        this.actualizadoEn = LocalDateTime.now();
     }
 
     @PrePersist

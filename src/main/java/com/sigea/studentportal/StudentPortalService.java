@@ -2,6 +2,7 @@ package com.sigea.studentportal;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,6 +21,7 @@ import com.sigea.activities.Activity;
 import com.sigea.activities.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.common.exception.ApiException;
+import com.sigea.common.exception.GlobalExceptionHandler;
 import com.sigea.studentportal.StudentPortalReadRepository.ActivityItem;
 import com.sigea.studentportal.StudentPortalReadRepository.AttendanceItem;
 import com.sigea.studentportal.StudentPortalReadRepository.AttendanceTotals;
@@ -36,9 +38,11 @@ import com.sigea.studentportal.dto.StudentGradesResponse;
 import com.sigea.studentportal.dto.StudentProfileResponse;
 import com.sigea.studentportal.dto.StudentSubmissionsResponse;
 import com.sigea.studentportal.dto.SubmissionCreateRequest;
+import com.sigea.studentportal.dto.SubmissionUpdateRequest;
 import com.sigea.students.Student;
 import com.sigea.students.StudentRepository;
 import com.sigea.submissions.Submission;
+import com.sigea.submissions.SubmissionErrorCodes;
 import com.sigea.submissions.SubmissionRepository;
 import com.sigea.submissions.SubmissionStatus;
 import com.sigea.teacherworkspace.TeacherAssignmentGuard;
@@ -56,6 +60,10 @@ public class StudentPortalService {
     private static final String ACTIVITY_NOT_FOUND_MESSAGE = "The activity was not found.";
     private static final String STUDENT_NOT_FOUND_MESSAGE = "The student was not found.";
     private static final String ALREADY_SUBMITTED_MESSAGE = "The student already submitted this activity.";
+    private static final String SUBMISSION_NOT_FOUND_MESSAGE = "The delivery was not found.";
+    private static final String ALREADY_GRADED_RESUBMIT_MESSAGE = "A graded delivery cannot be modified.";
+    private static final String DEADLINE_PASSED_MESSAGE = "The due date of the activity has passed.";
+    private static final String RESUBMIT_EMPTY_MESSAGE = "Send a content or a file reference to update the delivery.";
     private static final int NEXT_ACTIVITIES_LIMIT = 5;
 
     private final StudentPortalReadRepository readRepository;
@@ -184,6 +192,51 @@ public class StudentPortalService {
                 submission.getFechaEntrega(), SubmissionStatus.ENTREGADA, null, null);
     }
 
+    /**
+     * Replaces the content and/or the file reference of an existing delivery of the student
+     * (specification §8.4, resubmission rule). The delivery must belong to the student, must not be
+     * graded yet and the due date of the activity must not have passed, so a graded or late
+     * delivery is frozen.
+     *
+     * @param submissionId the delivery of the route
+     * @param estudianteId the student of the session
+     * @param request the part of the delivery the student wants to change
+     * @return the updated delivery with its derived {@code ENTREGADA} state
+     * @throws ApiException a 404 for an unknown or foreign delivery, a 409 when the delivery is
+     *         graded or the deadline passed, a 400 when nothing is sent
+     */
+    @Transactional
+    public StudentSubmissionsResponse.SubmissionView resubmit(Long submissionId, Long estudianteId,
+            SubmissionUpdateRequest request) {
+        Submission submission = submissionRepository.findById(submissionId)
+                .filter(found -> estudianteId != null && found.getStudent().getId().equals(estudianteId))
+                .orElseThrow(StudentPortalService::submissionNotFound);
+
+        if (submission.getNota() != null) {
+            throw new ApiException(HttpStatus.CONFLICT, SubmissionErrorCodes.SUBMISSION_ALREADY_GRADED,
+                    ALREADY_GRADED_RESUBMIT_MESSAGE);
+        }
+        if (LocalDate.now().isAfter(submission.getActivity().getFechaLimite())) {
+            throw new ApiException(HttpStatus.CONFLICT, SubmissionErrorCodes.SUBMISSION_DEADLINE_PASSED,
+                    DEADLINE_PASSED_MESSAGE);
+        }
+        if (request.contenido() == null && request.archivoRef() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, GlobalExceptionHandler.VALIDATION_ERROR,
+                    RESUBMIT_EMPTY_MESSAGE);
+        }
+
+        submission.resubmit(request.contenido(), request.archivoRef());
+        Activity activity = submission.getActivity();
+        return new StudentSubmissionsResponse.SubmissionView(submission.getId(), activity.getId(),
+                activity.getTitulo(), activity.getAssignment().getSubject().getNombre(),
+                submission.getFechaEntrega(), SubmissionStatus.ENTREGADA, null, null);
+    }
+
+    private static ApiException submissionNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, TeacherAssignmentGuard.RESOURCE_NOT_FOUND,
+                SUBMISSION_NOT_FOUND_MESSAGE);
+    }
+
     private Student requireStudent(Long estudianteId) {
         return studentRepository.findById(estudianteId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND,
@@ -219,7 +272,8 @@ public class StudentPortalService {
 
     private static StudentActivitiesResponse.ActivityView toActivityView(ActivityItem item) {
         return new StudentActivitiesResponse.ActivityView(item.activityId(), item.title(), item.subject(),
-                item.dueDate(), item.description(), submissionStatus(item), item.grade(), item.feedback());
+                item.dueDate(), item.description(), submissionStatus(item), item.grade(), item.feedback(),
+                item.submissionId());
     }
 
     private static StudentSubmissionsResponse.SubmissionView toSubmissionView(SubmissionItem item) {

@@ -43,6 +43,11 @@ public class Activity {
     @Enumerated(EnumType.STRING)
     @Column(name = "estado", nullable = false, length = 20)
     private ActivityStatus estado;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "tipo", nullable = false, length = 20)
+    private ActivityType tipo;
+    @Column(name = "ponderacion")
+    private Integer ponderacion;
     @Column(name = "creado_en", nullable = false)
     private LocalDateTime creadoEn;
 
@@ -50,12 +55,13 @@ public class Activity {
     }
 
     public Activity(TeacherAssignment assignment, String titulo, String descripcion, LocalDate fechaLimite,
-            ActivityStatus estado) {
+            ActivityStatus estado, ActivityType tipo) {
         this.assignment = assignment;
         this.titulo = titulo;
         this.descripcion = descripcion;
         this.fechaLimite = fechaLimite;
         this.estado = estado;
+        this.tipo = tipo;
     }
 
     public Long getId() {
@@ -95,6 +101,25 @@ public class Activity {
         if (creadoEn == null) {
             creadoEn = LocalDateTime.now();
         }
+        if (tipo == null) {
+            tipo = ActivityType.TAREA;
+        }
+    }
+
+    public ActivityType getTipo() {
+        return tipo;
+    }
+
+    public void setTipo(ActivityType tipo) {
+        this.tipo = tipo;
+    }
+
+    public Integer getPonderacion() {
+        return ponderacion;
+    }
+
+    public void setPonderacion(Integer ponderacion) {
+        this.ponderacion = ponderacion;
     }
 
 }
