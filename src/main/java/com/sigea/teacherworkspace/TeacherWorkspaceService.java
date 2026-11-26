@@ -91,14 +91,17 @@ public class TeacherWorkspaceService {
     /**
      * @param assignmentId the assignment of the route
      * @param professorId the professor of the session
+     * @param type optional filter: only the activities of that type; rows without a stored type
+     *             count as {@link ActivityType#TAREA}, exactly like the view that renders them
      * @return every activity of the assignment, drafts included, ordered by due date and id
      * @throws ApiException a 404 when the assignment is not the one of the professor of the session
      */
     @Transactional(readOnly = true)
-    public AssignmentActivitiesResponse activitiesOf(Long assignmentId, Long professorId) {
+    public AssignmentActivitiesResponse activitiesOf(Long assignmentId, Long professorId, ActivityType type) {
         assignmentGuard.requireOwned(assignmentId, professorId);
         List<ActivityView> activities = readRepository.activitiesOf(assignmentId).stream()
                 .map(TeacherWorkspaceService::toActivityView)
+                .filter(view -> type == null || view.type() == type)
                 .toList();
         return new AssignmentActivitiesResponse(assignmentId, activities);
     }

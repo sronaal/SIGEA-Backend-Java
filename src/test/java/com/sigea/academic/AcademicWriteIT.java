@@ -230,6 +230,7 @@ class AcademicWriteIT {
                 .andExpect(jsonPath("$.activity.id").value(activity.getId()))
                 .andExpect(jsonPath("$.activity.title").value("Taller de ecuaciones"))
                 .andExpect(jsonPath("$.activity.dueDate").value("2026-05-30"))
+                .andExpect(jsonPath("$.activity.type").value("TAREA"))
                 .andExpect(jsonPath("$.submissions.length()").value(2))
                 .andExpect(jsonPath("$.submissions[0].studentId").value(luis.getId()))
                 .andExpect(jsonPath("$.submissions[0].studentName").value("Luis Gomez"))
@@ -241,6 +242,25 @@ class AcademicWriteIT {
                 .andExpect(jsonPath("$.submissions[1].studentId").value(ana.getId()))
                 .andExpect(jsonPath("$.submissions[1].studentName").value("Ana Restrepo"))
                 .andExpect(jsonPath("$.submissions[1].status").value("ENTREGADA"))
+                .andExpect(jsonPath("$.submissions[1].grade").doesNotExist());
+    }
+
+    @Test
+    void anEnrolledStudentWithoutADeliveryAppearsAsPending() throws Exception {
+        Activity activity = academic.activity(ownAssignment, "Taller de ecuaciones", DUE_DATE, ActivityStatus.PUBLICADA);
+        // Only Luis delivers: Ana stays enrolled without a delivery row.
+        academic.submission(activity, luis, new BigDecimal("4.5"));
+
+        mockMvc.perform(get("/api/v1/activities/" + activity.getId() + "/submissions")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.submissions.length()").value(2))
+                .andExpect(jsonPath("$.submissions[0].studentId").value(luis.getId()))
+                .andExpect(jsonPath("$.submissions[0].status").value("CALIFICADA"))
+                .andExpect(jsonPath("$.submissions[1].studentId").value(ana.getId()))
+                .andExpect(jsonPath("$.submissions[1].status").value("PENDIENTE"))
+                .andExpect(jsonPath("$.submissions[1].id").doesNotExist())
+                .andExpect(jsonPath("$.submissions[1].submittedAt").doesNotExist())
                 .andExpect(jsonPath("$.submissions[1].grade").doesNotExist());
     }
 

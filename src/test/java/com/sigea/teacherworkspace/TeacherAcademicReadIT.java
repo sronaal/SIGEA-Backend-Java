@@ -2,6 +2,7 @@ package com.sigea.teacherworkspace;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -16,6 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -147,6 +149,41 @@ class TeacherAcademicReadIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.assignmentId").value(ownAssignment.getId()))
                 .andExpect(jsonPath("$.activities.length()").value(0));
+    }
+
+    @Test
+    void theProfessorCreatesAnActivityWithATypeAndFiltersTheListByIt() throws Exception {
+        academic.activity(ownAssignment, "Tarea de la casa", LocalDate.of(2026, 5, 12),
+                ActivityStatus.PUBLICADA);
+
+        mockMvc.perform(post("/api/v1/assignments/" + ownAssignment.getId() + "/activities")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"En clase\",\"description\":\"Trabajo en grupo\","
+                                + "\"dueDate\":\"2026-05-13\",\"status\":\"PUBLICADA\","
+                                + "\"type\":\"ACTIVIDAD\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.type").value("ACTIVIDAD"));
+
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/activities?type=ACTIVIDAD")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activities.length()").value(1))
+                .andExpect(jsonPath("$.activities[0].title").value("En clase"))
+                .andExpect(jsonPath("$.activities[0].type").value("ACTIVIDAD"));
+
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/activities?type=TAREA")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activities.length()").value(1))
+                .andExpect(jsonPath("$.activities[0].title").value("Tarea de la casa"))
+                .andExpect(jsonPath("$.activities[0].type").value("TAREA"));
+
+        // Without the parameter the whole list comes back, drafts included.
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/activities")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activities.length()").value(2));
     }
 
     // -------------------------------------------------------------- assessments

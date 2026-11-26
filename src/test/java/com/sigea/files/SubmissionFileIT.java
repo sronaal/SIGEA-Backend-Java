@@ -429,6 +429,7 @@ class SubmissionFileIT {
                 .andExpect(jsonPath("$.submissions[0].grade").value(4.5))
                 .andExpect(jsonPath("$.submissions[0].gradedAt").isNotEmpty())
                 .andExpect(jsonPath("$.submissions[0].gradedBy").value(ownerAccount.user().getId()))
+                .andExpect(jsonPath("$.submissions[0].gradedByName").value("Raul Docente"))
                 .andExpect(jsonPath("$.submissions[0].files.length()").value(1))
                 .andExpect(jsonPath("$.submissions[0].files[0].nombreOriginal").value("calificado.pdf"))
                 .andExpect(jsonPath("$.submissions[0].files[0].mimeType").value("application/pdf"));

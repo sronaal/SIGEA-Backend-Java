@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sigea.activities.ActivityService;
+import com.sigea.activities.ActivityType;
 import com.sigea.assessments.AssessmentService;
 import com.sigea.attendance.AttendanceService;
 import com.sigea.auth.AuthenticatedActor;
@@ -107,12 +108,13 @@ public class TeacherWorkspaceController {
                 .body(result.attendance());
     }
 
-    /** Every activity of one of the assignments of the professor, drafts included. */
+    /** Every activity of one of the assignments of the professor, drafts included; optionally narrowed by type. */
     @GetMapping("/assignments/{id}/activities")
     public ResponseEntity<AssignmentActivitiesResponse> activities(@AuthenticationPrincipal Jwt jwt,
-            @PathVariable("id") Long assignmentId) {
+            @PathVariable("id") Long assignmentId,
+            @RequestParam(value = "type", required = false) ActivityType type) {
         AuthenticatedActor actor = AuthenticatedActor.from(jwt);
-        return ResponseEntity.ok(teacherWorkspaceService.activitiesOf(assignmentId, actor.usuarioId()));
+        return ResponseEntity.ok(teacherWorkspaceService.activitiesOf(assignmentId, actor.usuarioId(), type));
     }
 
     /** Creates an activity of one of the assignments of the professor. */
