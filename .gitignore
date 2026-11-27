@@ -38,3 +38,7 @@ build/
 
 ### Gentle AI local tooling ###
 .atl/
+
+### Local runtime state (never commit) ###
+/uploads/
+/src/index.html

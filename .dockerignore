@@ -1,0 +1,15 @@
+# Build output and local state are never part of the image.
+target/
+uploads/
+.env
+*.log
+
+# Local-only leftovers (the file lives outside src/main/resources and is not packaged).
+src/index.html
+
+# VCS and tooling metadata.
+.git/
+.gitignore
+.idea/
+.vscode/
+*.iml
