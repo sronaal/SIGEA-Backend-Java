@@ -13,13 +13,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.common.exception.ApiException;
 import com.sigea.common.exception.GlobalExceptionHandler;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.teacherworkspace.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.AttendanceRecordRequest;
 import com.sigea.teacherworkspace.dto.AttendanceRecordView;

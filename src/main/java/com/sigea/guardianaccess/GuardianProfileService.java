@@ -21,7 +21,7 @@ import com.sigea.guardianaccess.dto.AverageStatus;
 import com.sigea.guardianaccess.dto.GuardianProfileResponse;
 import com.sigea.guardianaccess.dto.SubmissionStatus;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 
 /**
  * Builds the read-only academic profile of a student for the guardian portal (specification

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.AcademicAverageCalculator;
 import com.sigea.academic.AverageStatus;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.activities.Activity;
 import com.sigea.activities.ActivityRepository;
@@ -40,7 +40,7 @@ import com.sigea.studentportal.dto.StudentSubmissionsResponse;
 import com.sigea.studentportal.dto.SubmissionCreateRequest;
 import com.sigea.studentportal.dto.SubmissionUpdateRequest;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.submissions.Submission;
 import com.sigea.submissions.SubmissionErrorCodes;
 import com.sigea.submissions.SubmissionRepository;

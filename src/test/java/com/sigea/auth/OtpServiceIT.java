@@ -15,7 +15,7 @@ import com.sigea.guardians.ActiveGuardianRelationship;
 import com.sigea.guardians.GuardianRepository;
 import com.sigea.guardians.GuardianStudentRepository;
 import com.sigea.students.DocumentType;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.support.AuthFixture;
 
 /**

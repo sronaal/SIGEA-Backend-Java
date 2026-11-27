@@ -9,7 +9,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.activities.Activity;
 import com.sigea.activities.ActivityService;
@@ -25,7 +25,7 @@ import com.sigea.teacherworkspace.dto.ActivityHeaderView;
 import com.sigea.teacherworkspace.dto.ActivitySubmissionsResponse;
 import com.sigea.teacherworkspace.dto.GradeSubmissionRequest;
 import com.sigea.teacherworkspace.dto.SubmissionView;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 
 /**
  * Delivery reading and grading of the teacher workspace (specification §8.4, RF-09). The professor

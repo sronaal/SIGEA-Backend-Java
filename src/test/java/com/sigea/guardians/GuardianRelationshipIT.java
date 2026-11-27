@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.support.AuthFixture;
 

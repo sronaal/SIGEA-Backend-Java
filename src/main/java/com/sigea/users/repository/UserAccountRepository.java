@@ -1,10 +1,12 @@
-package com.sigea.users;
+package com.sigea.users.repository;
 
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import com.sigea.users.UserAccount;
 
 /**
  * Read access to {@code usuarios}. The lookup by e-mail is case insensitive, so the account of

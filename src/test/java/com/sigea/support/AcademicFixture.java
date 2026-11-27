@@ -7,14 +7,14 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
 import com.sigea.academic.Enrollment;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.activities.Activity;
 import com.sigea.activities.ActivityRepository;
 import com.sigea.activities.ActivityStatus;

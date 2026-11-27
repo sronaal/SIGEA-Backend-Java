@@ -27,13 +27,13 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.activities.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.assessments.AssessmentRepository;
@@ -41,12 +41,12 @@ import com.sigea.auth.JwtTokenService;
 import com.sigea.grades.GradeRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 
 /**
  * Wave 5: the academic read-models of the teacher workspace. The professor reads the activities,

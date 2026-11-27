@@ -21,7 +21,7 @@ import com.sigea.guardianaccess.dto.AverageStatus;
 import com.sigea.guardianaccess.dto.GuardianProfileResponse;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 
 /**

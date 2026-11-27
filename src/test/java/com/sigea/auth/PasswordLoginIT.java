@@ -22,11 +22,11 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 import com.sigea.users.UserRole;
 import com.sigea.users.UserStatus;
 

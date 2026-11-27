@@ -7,7 +7,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 
 import com.sigea.students.Student;
 import com.sigea.users.UserAccount;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 import com.sigea.users.UserRole;
 import com.sigea.users.UserStatus;
 

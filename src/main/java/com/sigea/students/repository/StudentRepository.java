@@ -1,6 +1,8 @@
-package com.sigea.students;
+package com.sigea.students.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.sigea.students.Student;
 
 /**
  * Read access to {@code estudiantes}. The student/guardian resolution is a single join owned by
