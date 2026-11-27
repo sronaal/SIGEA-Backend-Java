@@ -2,9 +2,17 @@ spring:
   config:
     activate:
       on-profile: prod
+  datasource:
+    # Production runs on PostgreSQL (Render). The URL is assembled from discrete variables so the
+    # database name never lives in code: DB_NAME is required, DB_HOST/DB_PORT/DB_USER/DB_PASSWORD
+    # come from the Render environment. DB_URL (a full jdbc:postgresql://... URL) overrides them.
+    # DB_SSLMODE defaults to `prefer`: Render internal connections fall back to plain TCP, while
+    # external connections negotiate SSL.
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:sigea}?sslmode=${DB_SSLMODE:prefer}}
+    driver-class-name: org.postgresql.Driver
   flyway:
-    # Explicit: the seed never reaches production.
-    locations: classpath:db/migration
+    # PostgreSQL dialect migrations. The MySQL set and the local seed never reach production.
+    locations: classpath:db/migration-postgres
   jpa:
     show-sql: false
 management:
