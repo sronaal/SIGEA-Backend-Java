@@ -1,10 +1,12 @@
-package com.sigea.submissions;
+package com.sigea.submissions.repository;
 
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import com.sigea.submissions.Submission;
 
 /** Read access to {@code entregas_actividades}: the deliveries of the students for an activity. */
 public interface SubmissionRepository extends JpaRepository<Submission, Long> {

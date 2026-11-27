@@ -20,6 +20,7 @@ import com.sigea.files.SubmissionFile;
 import com.sigea.files.dto.FileMetadata;
 import com.sigea.files.repository.SubmissionFileRepository;
 import com.sigea.students.Student;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.teacherworkspace.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.ActivityHeaderView;
 import com.sigea.teacherworkspace.dto.ActivitySubmissionsResponse;

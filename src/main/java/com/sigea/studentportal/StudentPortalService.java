@@ -18,7 +18,7 @@ import com.sigea.academic.AverageStatus;
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.common.exception.ApiException;
 import com.sigea.common.exception.GlobalExceptionHandler;
@@ -43,7 +43,7 @@ import com.sigea.students.Student;
 import com.sigea.students.repository.StudentRepository;
 import com.sigea.submissions.Submission;
 import com.sigea.submissions.SubmissionErrorCodes;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.submissions.SubmissionStatus;
 import com.sigea.teacherworkspace.TeacherAssignmentGuard;
 

@@ -1,4 +1,4 @@
-package com.sigea.guardians;
+package com.sigea.guardians.repository;
 
 import java.util.List;
 
@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import com.sigea.guardians.GuardianStudentLink;
 import com.sigea.students.DocumentType;
 
 /**

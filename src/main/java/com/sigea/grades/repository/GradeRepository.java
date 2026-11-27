@@ -1,9 +1,11 @@
-package com.sigea.grades;
+package com.sigea.grades.repository;
 
 import java.util.Collection;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.sigea.grades.Grade;
 
 /** Read access to {@code calificaciones}: the grades of a student in an assessment. */
 public interface GradeRepository extends JpaRepository<Grade, Long> {

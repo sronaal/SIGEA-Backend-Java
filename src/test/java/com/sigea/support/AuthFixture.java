@@ -4,9 +4,9 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.sigea.guardians.Guardian;
-import com.sigea.guardians.GuardianRepository;
+import com.sigea.guardians.repository.GuardianRepository;
 import com.sigea.guardians.GuardianStudentLink;
-import com.sigea.guardians.GuardianStudentRepository;
+import com.sigea.guardians.repository.GuardianStudentRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
 import com.sigea.students.repository.StudentRepository;

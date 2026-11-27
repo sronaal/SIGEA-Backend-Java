@@ -12,8 +12,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import com.sigea.common.mail.RecordingOtpMailSender;
 import com.sigea.guardians.ActiveGuardianRelationship;
-import com.sigea.guardians.GuardianRepository;
-import com.sigea.guardians.GuardianStudentRepository;
+import com.sigea.guardians.repository.GuardianRepository;
+import com.sigea.guardians.repository.GuardianStudentRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.repository.StudentRepository;
 import com.sigea.support.AuthFixture;

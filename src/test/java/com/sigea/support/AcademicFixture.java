@@ -16,19 +16,19 @@ import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
-import com.sigea.assessments.AssessmentRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.attendance.Attendance;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
 import com.sigea.grades.Grade;
-import com.sigea.grades.GradeRepository;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.Student;
 import com.sigea.submissions.Submission;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 
 /**
  * Academic fixtures (group, subject, assignment, enrollment, assessment, grade, attendance,

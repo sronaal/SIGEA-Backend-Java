@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.common.exception.ApiException;
 import com.sigea.teacherworkspace.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.ActivityCreateRequest;

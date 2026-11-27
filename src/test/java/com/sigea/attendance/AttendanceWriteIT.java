@@ -34,6 +34,7 @@ import com.sigea.academic.Subject;
 import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.repository.TeacherAssignmentRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.auth.JwtTokenService;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;

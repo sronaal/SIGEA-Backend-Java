@@ -36,20 +36,20 @@ import com.jayway.jsonpath.JsonPath;
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.auth.JwtTokenService;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.files.service.FileAttachmentPolicy;
-import com.sigea.grades.GradeRepository;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
 import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.submissions.Submission;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
@@ -59,7 +59,7 @@ import com.sigea.academic.AcademicGroup;
 import com.sigea.academic.repository.AcademicGroupRepository;
 import com.sigea.academic.Subject;
 import com.sigea.academic.repository.SubjectRepository;
-import com.sigea.assessments.AssessmentRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
 
 /**
  * Wave 6: the delivery attachments. The student uploads, lists, downloads and deletes the files of

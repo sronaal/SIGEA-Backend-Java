@@ -1,10 +1,12 @@
-package com.sigea.activities;
+package com.sigea.activities.repository;
 
 import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+
+import com.sigea.activities.Activity;
 
 /** Read access to {@code actividades}: the tasks published for a teaching assignment. */
 public interface ActivityRepository extends JpaRepository<Activity, Long> {

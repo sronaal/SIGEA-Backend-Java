@@ -9,7 +9,7 @@ import com.sigea.files.repository.FileRepository;
 import com.sigea.files.repository.SubmissionFileRepository;
 import com.sigea.submissions.Submission;
 import com.sigea.submissions.SubmissionErrorCodes;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.teacherworkspace.TeacherAssignmentGuard;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

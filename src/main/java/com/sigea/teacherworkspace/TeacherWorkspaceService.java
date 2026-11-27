@@ -15,7 +15,7 @@ import com.sigea.academic.TeacherAssignment;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
-import com.sigea.assessments.AssessmentRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.common.exception.ApiException;
 import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.ActivitySummary;
 import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.AssessmentSummary;

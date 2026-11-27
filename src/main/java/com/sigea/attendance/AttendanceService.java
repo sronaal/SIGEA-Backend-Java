@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.common.exception.ApiException;
 import com.sigea.common.exception.GlobalExceptionHandler;
 import com.sigea.students.Student;
