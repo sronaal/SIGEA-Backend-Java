@@ -1,4 +1,4 @@
-package com.sigea.studentportal;
+package com.sigea.studentportal.controller;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,6 +22,7 @@ import com.sigea.studentportal.dto.StudentProfileResponse;
 import com.sigea.studentportal.dto.StudentSubmissionsResponse;
 import com.sigea.studentportal.dto.SubmissionCreateRequest;
 import com.sigea.studentportal.dto.SubmissionUpdateRequest;
+import com.sigea.studentportal.service.StudentPortalService;
 
 import jakarta.validation.Valid;
 
