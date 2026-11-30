@@ -1,4 +1,4 @@
-package com.sigea.files;
+package com.sigea.files.controller;
 
 import com.sigea.auth.AuthenticatedActor;
 import com.sigea.common.exception.ApiException;
