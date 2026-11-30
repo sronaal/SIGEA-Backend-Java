@@ -1,8 +1,10 @@
-package com.sigea.auth;
+package com.sigea.auth.repository;
 
 import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+
+import com.sigea.auth.OtpChallenge;
 
 /**
  * Read and write access to {@code codigos_otp}: the OTP challenges bound to a student/guardian

@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.service;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;

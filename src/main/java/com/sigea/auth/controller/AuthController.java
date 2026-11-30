@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.controller;
 
 import java.time.Instant;
 
@@ -12,6 +12,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import jakarta.validation.Valid;
+
+import com.sigea.auth.AuthenticatedActor;
+import com.sigea.auth.dto.AuthResponse;
+import com.sigea.auth.dto.LoginRequest;
+import com.sigea.auth.dto.SessionIdentity;
+import com.sigea.auth.service.PasswordAuthService;
 
 /**
  * Public surface of the application access: the credential login and the identity of the

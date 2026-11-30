@@ -41,7 +41,7 @@ import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.attendance.repository.AttendanceRepository;
-import com.sigea.auth.JwtTokenService;
+import com.sigea.auth.service.JwtTokenService;
 import com.sigea.files.service.FileAttachmentPolicy;
 import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.DocumentType;

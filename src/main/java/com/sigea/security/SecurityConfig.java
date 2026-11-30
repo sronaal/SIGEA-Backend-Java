@@ -10,7 +10,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-import com.sigea.auth.JwtTokenService;
+import com.sigea.auth.service.JwtTokenService;
 
 /**
  * Req 6: default-deny REST security. The allow-list keeps the actuator health probe and the

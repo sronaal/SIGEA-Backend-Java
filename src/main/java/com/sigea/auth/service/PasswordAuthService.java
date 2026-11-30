@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.service;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -11,6 +11,12 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sigea.auth.AuthenticatedActor;
+import com.sigea.auth.SessionToken;
+import com.sigea.auth.dto.AuthResponse;
+import com.sigea.auth.dto.AuthUserView;
+import com.sigea.auth.dto.LoginRequest;
+import com.sigea.auth.dto.SessionIdentity;
 import com.sigea.common.exception.ApiException;
 import com.sigea.students.Student;
 import com.sigea.users.UserAccount;

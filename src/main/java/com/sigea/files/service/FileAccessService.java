@@ -7,7 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.auth.AuthenticatedActor;
-import com.sigea.auth.JwtTokenService;
+import com.sigea.auth.service.JwtTokenService;
 import com.sigea.common.exception.ApiException;
 import com.sigea.files.ActivityFile;
 import com.sigea.files.SubmissionFile;

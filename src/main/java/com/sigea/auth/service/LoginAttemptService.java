@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.service;
 
 import java.time.Clock;
 import java.time.Duration;

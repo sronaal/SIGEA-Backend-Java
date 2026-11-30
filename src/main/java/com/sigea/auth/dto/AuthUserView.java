@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.dto;
 
 /**
  * Identity of the account behind a session. The hash of the password never travels: the view

@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.dto;
 
 import java.time.Instant;
 

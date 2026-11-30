@@ -1,4 +1,4 @@
-package com.sigea.auth;
+package com.sigea.auth.service;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
@@ -10,6 +10,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sigea.auth.OtpChallenge;
+import com.sigea.auth.OtpIssueOutcome;
+import com.sigea.auth.OtpVerificationOutcome;
+import com.sigea.auth.repository.OtpChallengeRepository;
 import com.sigea.common.mail.OtpMailSender;
 import com.sigea.guardians.ActiveGuardianRelationship;
 

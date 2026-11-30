@@ -1,4 +1,6 @@
-package com.sigea.auth;
+package com.sigea.auth.service;
+
+
 
 import static org.assertj.core.api.Assertions.assertThat;
 

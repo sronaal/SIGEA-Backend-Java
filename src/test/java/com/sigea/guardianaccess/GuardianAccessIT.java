@@ -38,7 +38,7 @@ import com.sigea.assessments.Assessment;
 import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
-import com.sigea.auth.JwtTokenService;
+import com.sigea.auth.service.JwtTokenService;
 import com.sigea.common.mail.RecordingOtpMailSender;
 import com.sigea.guardians.GuardianStudentLink;
 import com.sigea.guardians.repository.GuardianStudentRepository;

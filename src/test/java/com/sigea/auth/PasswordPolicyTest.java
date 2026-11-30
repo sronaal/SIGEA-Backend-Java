@@ -1,5 +1,7 @@
 package com.sigea.auth;
 
+import com.sigea.auth.service.PasswordPolicy;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 

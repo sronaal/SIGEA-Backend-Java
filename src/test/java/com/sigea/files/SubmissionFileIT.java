@@ -39,7 +39,7 @@ import com.sigea.activities.Activity;
 import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.attendance.repository.AttendanceRepository;
-import com.sigea.auth.JwtTokenService;
+import com.sigea.auth.service.JwtTokenService;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.files.service.FileAttachmentPolicy;

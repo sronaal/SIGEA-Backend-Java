@@ -7,8 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sigea.auth.JwtTokenService;
-import com.sigea.auth.OtpService;
+import com.sigea.auth.service.JwtTokenService;
+import com.sigea.auth.service.OtpService;
 import com.sigea.auth.OtpVerificationOutcome;
 import com.sigea.auth.SessionToken;
 import com.sigea.common.exception.ApiException;

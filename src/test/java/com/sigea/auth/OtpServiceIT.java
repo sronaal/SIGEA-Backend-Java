@@ -1,5 +1,9 @@
 package com.sigea.auth;
 
+import com.sigea.auth.repository.OtpChallengeRepository;
+import com.sigea.auth.service.OtpHasher;
+import com.sigea.auth.service.OtpService;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
