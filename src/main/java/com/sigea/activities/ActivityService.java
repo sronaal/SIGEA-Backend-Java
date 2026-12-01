@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.common.exception.ApiException;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.ActivityCreateRequest;
 import com.sigea.teacherworkspace.dto.ActivityView;
 

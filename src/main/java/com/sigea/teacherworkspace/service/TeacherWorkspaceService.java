@@ -1,4 +1,4 @@
-package com.sigea.teacherworkspace;
+package com.sigea.teacherworkspace.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -17,11 +17,12 @@ import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
 import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.common.exception.ApiException;
-import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.ActivitySummary;
-import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.AssessmentSummary;
-import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.AssignmentSummary;
-import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.GradeRecord;
-import com.sigea.teacherworkspace.TeacherWorkspaceReadRepository.StudentSummary;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.ActivitySummary;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.AssessmentSummary;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.AssignmentSummary;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradeRecord;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.StudentSummary;
 import com.sigea.teacherworkspace.dto.ActivityView;
 import com.sigea.teacherworkspace.dto.AssessmentGradesResponse;
 import com.sigea.teacherworkspace.dto.AssessmentView;

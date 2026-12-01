@@ -21,7 +21,7 @@ import com.sigea.common.exception.GlobalExceptionHandler;
 import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.Student;
 import com.sigea.students.repository.StudentRepository;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.GradeBatchRequest;
 import com.sigea.teacherworkspace.dto.GradeBatchResponse;
 import com.sigea.teacherworkspace.dto.GradeRecordRequest;

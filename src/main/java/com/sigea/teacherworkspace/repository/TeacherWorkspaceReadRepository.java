@@ -1,4 +1,4 @@
-package com.sigea.teacherworkspace;
+package com.sigea.teacherworkspace.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

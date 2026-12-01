@@ -21,7 +21,7 @@ import com.sigea.common.exception.ApiException;
 import com.sigea.common.exception.GlobalExceptionHandler;
 import com.sigea.students.Student;
 import com.sigea.students.repository.StudentRepository;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.AttendanceRecordRequest;
 import com.sigea.teacherworkspace.dto.AttendanceRecordView;
 import com.sigea.teacherworkspace.dto.AttendanceResponse;

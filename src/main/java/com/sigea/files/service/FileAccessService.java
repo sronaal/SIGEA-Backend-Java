@@ -13,7 +13,7 @@ import com.sigea.files.ActivityFile;
 import com.sigea.files.SubmissionFile;
 import com.sigea.files.repository.ActivityFileRepository;
 import com.sigea.files.repository.SubmissionFileRepository;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 
 /**
  * Read access to an attachment, resolved from the ownership chain

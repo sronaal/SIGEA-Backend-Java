@@ -16,7 +16,7 @@ import com.sigea.files.FileEntity;
 import com.sigea.files.dto.FileMetadata;
 import com.sigea.files.repository.ActivityFileRepository;
 import com.sigea.files.repository.FileRepository;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 
 /**
  * Materials of an activity as seen by its professor. Every operation resolves the activity from

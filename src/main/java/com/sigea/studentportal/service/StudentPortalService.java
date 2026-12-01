@@ -46,7 +46,7 @@ import com.sigea.submissions.Submission;
 import com.sigea.submissions.SubmissionErrorCodes;
 import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.submissions.SubmissionStatus;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 
 /**
  * Read-model and activity delivery of the student portal (specification §10.1, §10.2 and §10.4).

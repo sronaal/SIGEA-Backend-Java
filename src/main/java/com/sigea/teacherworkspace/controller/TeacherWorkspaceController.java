@@ -1,4 +1,4 @@
-package com.sigea.teacherworkspace;
+package com.sigea.teacherworkspace.controller;
 
 import java.time.LocalDate;
 
@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.sigea.activities.ActivityService;
+import com.sigea.teacherworkspace.service.TeacherWorkspaceService;
 import com.sigea.activities.ActivityType;
 import com.sigea.assessments.AssessmentService;
 import com.sigea.attendance.AttendanceService;
