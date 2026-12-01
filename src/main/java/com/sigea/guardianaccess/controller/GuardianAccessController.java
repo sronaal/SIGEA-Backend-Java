@@ -1,4 +1,4 @@
-package com.sigea.guardianaccess;
+package com.sigea.guardianaccess.controller;
 
 import java.time.Instant;
 
@@ -18,6 +18,7 @@ import com.sigea.guardianaccess.dto.OtpRequestPayload;
 import com.sigea.guardianaccess.dto.OtpRequestResponse;
 import com.sigea.guardianaccess.dto.OtpVerifyPayload;
 import com.sigea.guardianaccess.dto.OtpVerifyResponse;
+import com.sigea.guardianaccess.service.GuardianAccessService;
 
 import jakarta.validation.Valid;
 

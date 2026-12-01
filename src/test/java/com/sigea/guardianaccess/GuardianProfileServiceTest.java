@@ -12,10 +12,12 @@ import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 
-import com.sigea.guardianaccess.GuardianProfileReadRepository.ActiveEnrollment;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.ActivityItem;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.AttendanceTotals;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.WeightedAverage;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActiveEnrollment;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActivityItem;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.AttendanceTotals;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.WeightedAverage;
+import com.sigea.guardianaccess.service.GuardianProfileService;
 import com.sigea.guardianaccess.dto.AttendanceStatus;
 import com.sigea.guardianaccess.dto.AverageStatus;
 import com.sigea.guardianaccess.dto.GuardianProfileResponse;

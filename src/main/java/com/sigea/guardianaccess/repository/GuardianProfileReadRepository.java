@@ -1,4 +1,4 @@
-package com.sigea.guardianaccess;
+package com.sigea.guardianaccess.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;

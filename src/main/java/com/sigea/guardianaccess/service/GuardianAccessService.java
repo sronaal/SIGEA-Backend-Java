@@ -1,4 +1,4 @@
-package com.sigea.guardianaccess;
+package com.sigea.guardianaccess.service;
 
 import java.time.Instant;
 import java.util.Optional;

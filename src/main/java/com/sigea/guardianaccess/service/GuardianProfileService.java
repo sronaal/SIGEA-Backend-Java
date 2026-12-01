@@ -1,4 +1,4 @@
-package com.sigea.guardianaccess;
+package com.sigea.guardianaccess.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -12,10 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.sigea.academic.AcademicAverageCalculator;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.ActiveEnrollment;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.ActivityItem;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.AttendanceTotals;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.WeightedAverage;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActiveEnrollment;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActivityItem;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.AttendanceTotals;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.WeightedAverage;
 import com.sigea.guardianaccess.dto.AttendanceStatus;
 import com.sigea.guardianaccess.dto.AverageStatus;
 import com.sigea.guardianaccess.dto.GuardianProfileResponse;
