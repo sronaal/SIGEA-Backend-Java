@@ -2,9 +2,13 @@ package com.sigea.academic.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 import com.sigea.academic.AverageStatus;
+import com.sigea.academic.GradeItem;
+import com.sigea.academic.GradeOrigin;
 
 /**
  * The weighted average of the academic grades (specification §8.2 and §10.2), in one place: the
@@ -75,6 +79,69 @@ public final class AcademicAverageCalculator {
             ponderationSum = ponderationSum.add(BigDecimal.valueOf(grade.weight()));
         }
         return weightedAverage(weightedSum, ponderationSum);
+    }
+
+    /**
+     * The outcome of the unified average over assessments and activities.
+     *
+     * @param average the average with one decimal, or {@code null} when nothing is computable
+     * @param status the state of the average
+     * @param activeWeight the sum of the weights of the resolved items
+     */
+    public record AverageResult(BigDecimal average, AverageStatus status, int activeWeight) {
+    }
+
+    /**
+     * The unified weighted average of assessments and activities over one shared 100% budget
+     * (specification §1.1 F4). An item is resolved when it has a grade, or when it is an overdue
+     * activity without a submission (counted as 0). The pending items are excluded from the
+     * provisional average. A real 0 grade is a resolved grade, never "no grade".
+     *
+     * @param items the assessments and activities to weigh
+     * @param today the reference date used to decide whether an activity is overdue
+     * @return the average, its status and the active weight
+     */
+    public static AverageResult average(List<GradeItem> items, LocalDate today) {
+        Objects.requireNonNull(today, "today");
+        if (items == null || items.isEmpty()) {
+            return new AverageResult(null, AverageStatus.UNAVAILABLE, 0);
+        }
+
+        BigDecimal weightedSum = BigDecimal.ZERO;
+        int activeWeight = 0;
+        boolean everyPositiveItemResolved = true;
+
+        for (GradeItem item : items) {
+            boolean graded = item.grade() != null;
+            boolean overdueWithoutSubmission = !graded
+                    && item.origin() == GradeOrigin.ACTIVIDAD
+                    && item.dueDate() != null
+                    && item.dueDate().isBefore(today)
+                    && item.submissionStatus() == null;
+            boolean resolved = graded || overdueWithoutSubmission;
+
+            if (resolved) {
+                BigDecimal contribution = graded ? item.grade() : BigDecimal.ZERO;
+                weightedSum = weightedSum.add(contribution.multiply(BigDecimal.valueOf(item.weight())));
+                activeWeight += item.weight();
+            } else if (item.weight() > 0) {
+                everyPositiveItemResolved = false;
+            }
+        }
+
+        AverageStatus status;
+        if (activeWeight == 0) {
+            status = AverageStatus.UNAVAILABLE;
+        } else if (everyPositiveItemResolved && activeWeight == FULL_WEIGHT.intValue()) {
+            status = AverageStatus.DEFINITIVE;
+        } else {
+            status = AverageStatus.PROVISIONAL;
+        }
+
+        BigDecimal average = activeWeight == 0
+                ? null
+                : weightedSum.divide(BigDecimal.valueOf(activeWeight), 1, RoundingMode.HALF_UP);
+        return new AverageResult(average, status, activeWeight);
     }
 
 }
