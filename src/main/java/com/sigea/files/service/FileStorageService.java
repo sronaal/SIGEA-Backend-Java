@@ -1,10 +1,10 @@
 package com.sigea.files.service;
 
+import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.common.exception.ApiException;
 import com.sigea.files.FileEntity;
 import com.sigea.files.dto.FileMetadata;
 import com.sigea.files.repository.FileRepository;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;

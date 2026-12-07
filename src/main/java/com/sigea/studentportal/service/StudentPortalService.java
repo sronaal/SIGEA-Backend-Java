@@ -13,10 +13,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sigea.academic.AcademicAverageCalculator;
 import com.sigea.academic.AverageStatus;
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
+import com.sigea.academic.service.AcademicAverageCalculator;
+import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.activities.Activity;
 import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
@@ -46,7 +47,6 @@ import com.sigea.submissions.Submission;
 import com.sigea.submissions.SubmissionErrorCodes;
 import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.submissions.SubmissionStatus;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 
 /**
  * Read-model and activity delivery of the student portal (specification §10.1, §10.2 and §10.4).

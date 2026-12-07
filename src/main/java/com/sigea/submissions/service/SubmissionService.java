@@ -1,4 +1,4 @@
-package com.sigea.submissions;
+package com.sigea.submissions.service;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -11,17 +11,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
+import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityService;
 import com.sigea.activities.ActivityType;
+import com.sigea.activities.service.ActivityService;
 import com.sigea.common.exception.ApiException;
 import com.sigea.files.FileEntity;
 import com.sigea.files.SubmissionFile;
 import com.sigea.files.dto.FileMetadata;
 import com.sigea.files.repository.SubmissionFileRepository;
 import com.sigea.students.Student;
+import com.sigea.submissions.Submission;
+import com.sigea.submissions.SubmissionStatus;
 import com.sigea.submissions.repository.SubmissionRepository;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.ActivityHeaderView;
 import com.sigea.teacherworkspace.dto.ActivitySubmissionsResponse;
 import com.sigea.teacherworkspace.dto.GradeSubmissionRequest;

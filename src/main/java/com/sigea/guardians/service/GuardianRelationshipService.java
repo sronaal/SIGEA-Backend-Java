@@ -1,10 +1,13 @@
-package com.sigea.guardians;
+package com.sigea.guardians.service;
 
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sigea.guardians.ActiveGuardianRelationship;
+import com.sigea.guardians.Guardian;
+import com.sigea.guardians.GuardianStudentLink;
 import com.sigea.guardians.repository.GuardianStudentRepository;
 import com.sigea.students.DocumentType;
 

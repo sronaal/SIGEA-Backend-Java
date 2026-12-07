@@ -1,13 +1,14 @@
-package com.sigea.assessments;
+package com.sigea.assessments.service;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.academic.service.TeacherAssignmentGuard;
+import com.sigea.assessments.Assessment;
 import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.common.exception.ApiException;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.AssessmentCreateRequest;
 import com.sigea.teacherworkspace.dto.AssessmentView;
 

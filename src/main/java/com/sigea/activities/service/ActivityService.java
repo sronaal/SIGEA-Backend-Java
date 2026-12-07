@@ -1,13 +1,15 @@
-package com.sigea.activities;
+package com.sigea.activities.service;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.academic.service.TeacherAssignmentGuard;
+import com.sigea.activities.Activity;
+import com.sigea.activities.ActivityType;
 import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.common.exception.ApiException;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.ActivityCreateRequest;
 import com.sigea.teacherworkspace.dto.ActivityView;
 

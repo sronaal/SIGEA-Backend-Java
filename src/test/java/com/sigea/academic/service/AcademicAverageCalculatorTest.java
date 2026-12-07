@@ -1,4 +1,4 @@
-package com.sigea.academic;
+package com.sigea.academic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+
+import com.sigea.academic.AverageStatus;
 
 /**
  * The weighted average rule of specification §8.2 and §10.2: the ungraded assessments are

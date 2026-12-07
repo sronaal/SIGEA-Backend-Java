@@ -11,7 +11,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import com.sigea.academic.AcademicAverageCalculator;
+import com.sigea.academic.service.AcademicAverageCalculator;
 import com.sigea.guardianaccess.repository.GuardianProfileReadRepository;
 import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActiveEnrollment;
 import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActivityItem;

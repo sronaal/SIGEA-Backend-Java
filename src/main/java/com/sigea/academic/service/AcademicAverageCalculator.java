@@ -1,8 +1,10 @@
-package com.sigea.academic;
+package com.sigea.academic.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
+
+import com.sigea.academic.AverageStatus;
 
 /**
  * The weighted average of the academic grades (specification §8.2 and §10.2), in one place: the

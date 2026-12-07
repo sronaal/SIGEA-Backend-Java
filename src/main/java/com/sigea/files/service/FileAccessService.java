@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.auth.AuthenticatedActor;
 import com.sigea.auth.service.JwtTokenService;
 import com.sigea.common.exception.ApiException;
@@ -13,7 +14,6 @@ import com.sigea.files.ActivityFile;
 import com.sigea.files.SubmissionFile;
 import com.sigea.files.repository.ActivityFileRepository;
 import com.sigea.files.repository.SubmissionFileRepository;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 
 /**
  * Read access to an attachment, resolved from the ownership chain

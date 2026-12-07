@@ -8,10 +8,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sigea.academic.AcademicAverageCalculator;
 import com.sigea.academic.AcademicGroup;
 import com.sigea.academic.AverageStatus;
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.academic.service.AcademicAverageCalculator;
+import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;

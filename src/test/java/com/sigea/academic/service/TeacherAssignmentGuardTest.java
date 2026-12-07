@@ -1,4 +1,4 @@
-package com.sigea.teacherworkspace;
+package com.sigea.academic.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -14,7 +14,6 @@ import org.springframework.http.HttpStatus;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.common.exception.ApiException;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 
 /**
  * The ownership guard of the teacher workspace: only an assignment whose professor is the actor of

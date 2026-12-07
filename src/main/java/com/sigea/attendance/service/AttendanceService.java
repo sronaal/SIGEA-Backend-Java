@@ -1,4 +1,4 @@
-package com.sigea.attendance;
+package com.sigea.attendance.service;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -16,12 +16,13 @@ import org.springframework.transaction.annotation.Transactional;
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.TeacherAssignment;
+import com.sigea.academic.service.TeacherAssignmentGuard;
+import com.sigea.attendance.Attendance;
 import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.common.exception.ApiException;
 import com.sigea.common.exception.GlobalExceptionHandler;
 import com.sigea.students.Student;
 import com.sigea.students.repository.StudentRepository;
-import com.sigea.teacherworkspace.service.TeacherAssignmentGuard;
 import com.sigea.teacherworkspace.dto.AttendanceRecordRequest;
 import com.sigea.teacherworkspace.dto.AttendanceRecordView;
 import com.sigea.teacherworkspace.dto.AttendanceResponse;

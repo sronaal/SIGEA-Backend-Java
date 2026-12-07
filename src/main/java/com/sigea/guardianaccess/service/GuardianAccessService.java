@@ -14,7 +14,7 @@ import com.sigea.auth.SessionToken;
 import com.sigea.common.exception.ApiException;
 import com.sigea.guardianaccess.dto.GuardianProfileResponse;
 import com.sigea.guardians.ActiveGuardianRelationship;
-import com.sigea.guardians.GuardianRelationshipService;
+import com.sigea.guardians.service.GuardianRelationshipService;
 import com.sigea.students.DocumentType;
 
 /**

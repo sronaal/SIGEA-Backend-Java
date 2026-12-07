@@ -1,4 +1,4 @@
-package com.sigea.teacherworkspace.service;
+package com.sigea.academic.service;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
