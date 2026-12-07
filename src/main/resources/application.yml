@@ -17,7 +17,6 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
-    # Prod-safe by default: the local seed (db/seed) is only added by the `local` profile.
     locations: classpath:db/migration
   servlet:
     multipart:

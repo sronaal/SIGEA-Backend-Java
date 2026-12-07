@@ -42,3 +42,7 @@ build/
 ### Local runtime state (never commit) ###
 /uploads/
 /src/index.html
+
+# Local tooling artifacts (not source)
+.codegraph/
+.postman/
