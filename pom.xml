@@ -144,6 +144,15 @@
             <artifactId>testcontainers-mysql</artifactId>
             <scope>test</scope>
         </dependency>
+
+        <!-- The test suite runs MySQL, production runs PostgreSQL. This module lets
+             PostgresSchemaIT boot the production migration tree against a real
+             PostgreSQL, so a schema drift is a red test instead of a deploy failure. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

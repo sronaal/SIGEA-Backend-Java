@@ -265,6 +265,14 @@ valida `OpenApiContractIT`: reubicar un handler entre controllers no puede cambi
 Las migraciones aplicadas son inmutables: un cambio nuevo se agrega con otra versión. Flyway
 valida el checksum al arrancar.
 
+Las dos ramas avanzan juntas y hay dos pruebas que lo exigen:
+
+- `PostgresSchemaIT` aplica `db/migration-postgres` sobre un PostgreSQL real (Testcontainers) y
+  arranca el contexto con `ddl-auto=validate`: si una entidad no encaja con el esquema de
+  producción, la prueba falla.
+- `MigrationParityTest` compara las versiones Flyway de ambos árboles: una migración agregada a
+  uno solo rompe la prueba. Compara versiones, no nombres de archivo.
+
 ## Seguridad
 
 - Contraseñas con BCrypt; nunca se almacenan en texto plano.
