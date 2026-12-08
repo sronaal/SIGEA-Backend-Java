@@ -2,10 +2,12 @@ package com.sigea.activities.service;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.service.TeacherAssignmentGuard;
+import com.sigea.academic.service.WeightBudgetService;
 import com.sigea.activities.Activity;
 import com.sigea.activities.ActivityType;
 import com.sigea.activities.repository.ActivityRepository;
@@ -26,10 +28,13 @@ public class ActivityService {
 
     private final ActivityRepository activityRepository;
     private final TeacherAssignmentGuard assignmentGuard;
+    private final WeightBudgetService weightBudgetService;
 
-    public ActivityService(ActivityRepository activityRepository, TeacherAssignmentGuard assignmentGuard) {
+    public ActivityService(ActivityRepository activityRepository, TeacherAssignmentGuard assignmentGuard,
+            WeightBudgetService weightBudgetService) {
         this.activityRepository = activityRepository;
         this.assignmentGuard = assignmentGuard;
+        this.weightBudgetService = weightBudgetService;
     }
 
     /**
@@ -37,11 +42,13 @@ public class ActivityService {
      * @param professorId the professor of the session
      * @param request the activity to create
      * @return the created activity, in the state the professor asked for
-     * @throws ApiException a 404 when the assignment is unknown or belongs to another professor
+     * @throws ApiException a 404 when the assignment is unknown or belongs to another professor,
+     *         and a 409 when the shared 100 % budget of the assignment would overflow
      */
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public ActivityView create(Long assignmentId, Long professorId, ActivityCreateRequest request) {
-        TeacherAssignment assignment = assignmentGuard.requireOwned(assignmentId, professorId);
+        int weight = request.weight() != null ? request.weight() : 0;
+        TeacherAssignment assignment = weightBudgetService.requireRoom(assignmentId, professorId, weight);
         ActivityType type = request.type() != null ? request.type() : ActivityType.TAREA;
         Activity activity = new Activity(assignment, request.title(),
                 request.description(), request.dueDate(), request.status(), type);

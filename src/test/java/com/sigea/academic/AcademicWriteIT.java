@@ -51,6 +51,18 @@ import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
 import com.sigea.users.repository.UserAccountRepository;
 
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+import com.sigea.activities.service.ActivityService;
+import com.sigea.assessments.service.AssessmentService;
+import com.sigea.common.exception.ApiException;
+import com.sigea.teacherworkspace.dto.ActivityCreateRequest;
+import com.sigea.teacherworkspace.dto.AssessmentCreateRequest;
+
 /**
  * Wave 4: the academic writing of the teacher workspace. The professor creates and publishes the
  * activities of its own assignments, reads and grades the deliveries, creates assessments under
@@ -101,6 +113,12 @@ class AcademicWriteIT {
 
     @Autowired
     private SubmissionRepository submissionRepository;
+
+    @Autowired
+    private AssessmentService assessmentService;
+
+    @Autowired
+    private ActivityService activityService;
 
     private AcademicFixture academic;
     private UserFixture users;
@@ -402,6 +420,102 @@ class AcademicWriteIT {
                 .andExpect(jsonPath("$.error").value("RESOURCE_NOT_FOUND"));
     }
 
+    // ------------------------------------------------- unified 100 % weight budget (F4 §1.2)
+
+    @Test
+    void anActivityThatWouldOverflowTheSharedBudgetIsRejectedAtomically() throws Exception {
+        academic.assessment(ownAssignment, "Parcial 1", 60, 1, true);
+
+        mockMvc.perform(post("/api/v1/assignments/" + ownAssignment.getId() + "/activities")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(activity("Taller ponderado", "Cuenta para el promedio", DUE_DATE, "BORRADOR", 50)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.error").value("WEIGHT_LIMIT_EXCEEDED"));
+
+        // The activity is rolled back: the assignment keeps only its assessment.
+        assertThat(activitiesOfAssignment()).isEmpty();
+    }
+
+    @Test
+    void anAssessmentThatWouldOverflowTheBudgetFilledByActivitiesIsRejected() throws Exception {
+        mockMvc.perform(post("/api/v1/assignments/" + ownAssignment.getId() + "/activities")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(activity("Taller ponderado", "Cuenta para el promedio", DUE_DATE, "PUBLICADA", 70)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/assignments/" + ownAssignment.getId() + "/assessments")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assessment("Examen de algebra", 40, 2)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error").value("WEIGHT_LIMIT_EXCEEDED"));
+
+        assertThat(assessmentsOfAssignment()).isEmpty();
+    }
+
+    @Test
+    void anAssessmentAndAnActivityThatReachExactlyOneHundredAreAccepted() throws Exception {
+        mockMvc.perform(post("/api/v1/assignments/" + ownAssignment.getId() + "/assessments")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(assessment("Examen de algebra", 60, 1)))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/assignments/" + ownAssignment.getId() + "/activities")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(activity("Taller ponderado", "Completa el 100", DUE_DATE, "PUBLICADA", 40)))
+                .andExpect(status().isCreated());
+
+        assertThat(activeWeightOfAssignment()).isEqualTo(100);
+    }
+
+    @Test
+    void concurrentCreatesCannotExceedTheSharedBudget() throws Exception {
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        Long assignmentId = ownAssignment.getId();
+        Long professorId = professor.user().getId();
+
+        Callable<String> createAssessment = () -> {
+            ready.countDown();
+            start.await();
+            try {
+                assessmentService.create(assignmentId, professorId,
+                        new AssessmentCreateRequest("Concurrente", 60, 1));
+                return "OK";
+            } catch (ApiException exception) {
+                return exception.getErrorCode();
+            }
+        };
+        Callable<String> createActivity = () -> {
+            ready.countDown();
+            start.await();
+            try {
+                activityService.create(assignmentId, professorId,
+                        new ActivityCreateRequest("Concurrente", "Cuenta", DUE_DATE,
+                                ActivityStatus.BORRADOR, null, 60));
+                return "OK";
+            } catch (ApiException exception) {
+                return exception.getErrorCode();
+            }
+        };
+
+        Future<String> assessmentOutcome = pool.submit(createAssessment);
+        Future<String> activityOutcome = pool.submit(createActivity);
+        ready.await();
+        start.countDown();
+        List<String> outcomes = List.of(assessmentOutcome.get(), activityOutcome.get());
+        pool.shutdown();
+
+        assertThat(outcomes).containsExactlyInAnyOrder("OK", "WEIGHT_LIMIT_EXCEEDED");
+        assertThat(activeWeightOfAssignment()).isLessThanOrEqualTo(100);
+    }
+
     // -------------------------------------------------------------------- grades
 
     @Test
@@ -529,6 +643,17 @@ class AcademicWriteIT {
                 .toList();
     }
 
+    private int activeWeightOfAssignment() {
+        int assessments = assessmentsOfAssignment().stream()
+                .filter(Assessment::isActiva)
+                .mapToInt(Assessment::getPonderacion)
+                .sum();
+        int activities = activitiesOfAssignment().stream()
+                .mapToInt(activity -> activity.getPonderacion() == null ? 0 : activity.getPonderacion())
+                .sum();
+        return assessments + activities;
+    }
+
     private List<Assessment> assessmentsOfAssignment() {
         return assessmentRepository.findAll().stream()
                 .filter(item -> item.getAssignment().getId().equals(ownAssignment.getId()))
@@ -581,6 +706,11 @@ class AcademicWriteIT {
     private static String activity(String title, String description, LocalDate dueDate, String status) {
         return "{\"title\":\"" + title + "\",\"description\":\"" + description + "\",\"dueDate\":\"" + dueDate
                 + "\",\"status\":\"" + status + "\"}";
+    }
+
+    private static String activity(String title, String description, LocalDate dueDate, String status, int weight) {
+        return "{\"title\":\"" + title + "\",\"description\":\"" + description + "\",\"dueDate\":\"" + dueDate
+                + "\",\"status\":\"" + status + "\",\"weight\":" + weight + "}";
     }
 
     private static String assessment(String name, int weight, int period) {
