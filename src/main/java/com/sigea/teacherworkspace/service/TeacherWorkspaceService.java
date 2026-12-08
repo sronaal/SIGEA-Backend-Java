@@ -33,7 +33,7 @@ import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.Assi
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradeRecord;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradebookCellRow;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradebookColumnRow;
-import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.StudentSummary;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.RosterEntry;
 import com.sigea.teacherworkspace.dto.ActivityView;
 import com.sigea.teacherworkspace.dto.AssessmentGradesResponse;
 import com.sigea.teacherworkspace.dto.AssessmentView;
@@ -96,8 +96,13 @@ public class TeacherWorkspaceService {
     public AssignmentStudentsResponse studentsOf(Long assignmentId, Long professorId) {
         TeacherAssignment assignment = assignmentGuard.requireOwned(assignmentId, professorId);
         AcademicGroup group = assignment.getGroup();
-        List<StudentView> students = readRepository.studentsOf(group.getId(), assignmentId).stream()
-                .map(TeacherWorkspaceService::toStudentView)
+        LocalDate today = LocalDate.now();
+        List<Column> columns = gradebookColumns(assignmentId);
+        Map<CellKey, Cell> cells = indexCells(readRepository.gradebookCellsOf(group.getId(), assignmentId));
+
+        List<StudentView> students = readRepository.rosterOf(group.getId(), assignmentId).stream()
+                .map(entry -> toStudentView(entry, AcademicAverageCalculator.average(
+                        gradeItemsOf(entry.studentId(), columns, cells), today)))
                 .toList();
         return new AssignmentStudentsResponse(
                 new AssignmentView(assignment.getId(), assignment.getSubject().getNombre(), group.getGrado(),
@@ -181,9 +186,7 @@ public class TeacherWorkspaceService {
         AcademicGroup group = assignment.getGroup();
         LocalDate today = LocalDate.now();
 
-        List<Column> columns = readRepository.gradebookColumnsOf(assignmentId).stream()
-                .map(TeacherWorkspaceService::toColumn)
-                .toList();
+        List<Column> columns = gradebookColumns(assignmentId);
         Map<CellKey, Cell> cells = indexCells(readRepository.gradebookCellsOf(group.getId(), assignmentId));
 
         List<GradebookRow> rows = new ArrayList<>();
@@ -192,17 +195,10 @@ public class TeacherWorkspaceService {
         int requiredCells = 0;
         int resolvedCells = 0;
 
-        for (StudentSummary student : readRepository.studentsOf(group.getId(), assignmentId)) {
-            List<GradeItem> items = new ArrayList<>(columns.size());
-            List<GradebookCell> viewCells = new ArrayList<>(columns.size());
-            for (Column column : columns) {
-                Cell cell = cells.get(new CellKey(student.studentId(), column.origin(), column.id()));
-                GradeItem item = new GradeItem(column.id(), column.label(), column.origin(), column.weight(),
-                        cell == null ? null : cell.grade(), itemSubmissionStatus(column, cell), column.dueDate());
-                items.add(item);
-                viewCells.add(new GradebookCell(cell == null ? null : cell.grade(), cellStatus(column, cell),
-                        cell == null ? null : cell.submissionId()));
-                if (column.weight() > 0) {
+        for (RosterEntry student : readRepository.rosterOf(group.getId(), assignmentId)) {
+            List<GradeItem> items = gradeItemsOf(student.studentId(), columns, cells);
+            for (GradeItem item : items) {
+                if (item.weight() > 0) {
                     requiredCells++;
                     if (AcademicAverageCalculator.isResolved(item, today)) {
                         resolvedCells++;
@@ -211,7 +207,7 @@ public class TeacherWorkspaceService {
             }
             AverageResult result = AcademicAverageCalculator.average(items, today);
             rows.add(new GradebookRow(student.studentId(), student.nombres(), student.apellidos(),
-                    result.average(), result.status(), viewCells));
+                    result.average(), result.status(), viewCellsOf(student.studentId(), columns, cells)));
             classItems.addAll(items);
         }
 
@@ -260,6 +256,39 @@ public class TeacherWorkspaceService {
         return index;
     }
 
+    /** The columns of the gradebook, shared by the gradebook grid and the roster of the assignment. */
+    private List<Column> gradebookColumns(Long assignmentId) {
+        return readRepository.gradebookColumnsOf(assignmentId).stream()
+                .map(TeacherWorkspaceService::toColumn)
+                .toList();
+    }
+
+    /**
+     * The items of one student across the columns of the gradebook. The roster and the grid share
+     * this mapping, so both feed the single academic rule with the same input and can never
+     * report a different average for the same student.
+     */
+    private static List<GradeItem> gradeItemsOf(Long studentId, List<Column> columns, Map<CellKey, Cell> cells) {
+        List<GradeItem> items = new ArrayList<>(columns.size());
+        for (Column column : columns) {
+            Cell cell = cells.get(new CellKey(studentId, column.origin(), column.id()));
+            items.add(new GradeItem(column.id(), column.label(), column.origin(), column.weight(),
+                    cell == null ? null : cell.grade(), itemSubmissionStatus(column, cell), column.dueDate()));
+        }
+        return items;
+    }
+
+    /** The cells of one student as the grid renders them. */
+    private static List<GradebookCell> viewCellsOf(Long studentId, List<Column> columns, Map<CellKey, Cell> cells) {
+        List<GradebookCell> viewCells = new ArrayList<>(columns.size());
+        for (Column column : columns) {
+            Cell cell = cells.get(new CellKey(studentId, column.origin(), column.id()));
+            viewCells.add(new GradebookCell(cell == null ? null : cell.grade(), cellStatus(column, cell),
+                    cell == null ? null : cell.submissionId()));
+        }
+        return viewCells;
+    }
+
     /**
      * The delivery state the average rule sees: {@code null} when the student has no delivery,
      * the only state that lets an overdue activity count as zero (specification DP-2), and the
@@ -303,14 +332,10 @@ public class TeacherWorkspaceService {
         return new GradeRecordView(record.studentId(), record.studentName(), record.grade());
     }
 
-    private static StudentView toStudentView(StudentSummary summary) {
-        BigDecimal average = AcademicAverageCalculator.weightedAverage(summary.weightedSum(),
-                summary.ponderationSum());
-        AverageStatus averageStatus = AcademicAverageCalculator.status((int) summary.gradedCount(),
-                (int) summary.requiredCount(), summary.totalPonderation().intValue());
-        return new StudentView(summary.studentId(), summary.nombres(), summary.apellidos(),
-                summary.tipoDocumento(), summary.numeroDocumento(), average, averageStatus,
-                attendancePercentage(summary.attendanceTotal(), summary.attendanceAttended()));
+    private static StudentView toStudentView(RosterEntry entry, AverageResult average) {
+        return new StudentView(entry.studentId(), entry.nombres(), entry.apellidos(),
+                entry.tipoDocumento(), entry.numeroDocumento(), average.average(), average.status(),
+                attendancePercentage(entry.attendanceTotal(), entry.attendanceAttended()));
     }
 
     /** @return the percentage of attended sessions, or {@code null} without attendance records */

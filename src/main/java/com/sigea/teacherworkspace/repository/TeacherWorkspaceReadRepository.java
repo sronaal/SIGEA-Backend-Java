@@ -29,19 +29,15 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
     }
 
     /**
-     * A student of the group with the aggregates of the assignment.
+     * An actively enrolled student of the group, with the attendance of the assignment. The
+     * average is not aggregated here: it comes from the single academic rule, over the same
+     * columns and cells the gradebook reads, so the roster and the gradebook can never disagree.
      *
-     * @param weightedSum sum of {@code nota * ponderacion} over the graded assessments
-     * @param ponderationSum sum of the weights of the graded assessments
-     * @param gradedCount number of graded assessments
-     * @param requiredCount number of active assessments of the assignment
-     * @param totalPonderation sum of the weights of every active assessment of the assignment
      * @param attendanceTotal number of attendance records of the assignment
      * @param attendanceAttended number of attendance records that count as attended
      */
-    record StudentSummary(Long studentId, String nombres, String apellidos, String tipoDocumento,
-            String numeroDocumento, BigDecimal weightedSum, BigDecimal ponderationSum, long gradedCount,
-            long requiredCount, BigDecimal totalPonderation, long attendanceTotal, long attendanceAttended) {
+    record RosterEntry(Long studentId, String nombres, String apellidos, String tipoDocumento,
+            String numeroDocumento, long attendanceTotal, long attendanceAttended) {
     }
 
     /** An activity of the assignment, in draft or published state. */
@@ -83,13 +79,6 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
 
     @Query(value = """
             SELECT m.estudiante_id, e.nombres, e.apellidos, e.tipo_documento, e.numero_documento,
-                   COALESCE(SUM(c.nota * ev.ponderacion), 0),
-                   COALESCE(SUM(CASE WHEN c.id IS NOT NULL THEN ev.ponderacion ELSE 0 END), 0),
-                   COUNT(c.id),
-                   (SELECT COUNT(*) FROM evaluaciones ev2
-                     WHERE ev2.asignacion_id = :assignmentId AND ev2.activa = TRUE),
-                   (SELECT COALESCE(SUM(ev3.ponderacion), 0) FROM evaluaciones ev3
-                     WHERE ev3.asignacion_id = :assignmentId AND ev3.activa = TRUE),
                    (SELECT COUNT(*) FROM asistencias a
                      WHERE a.asignacion_id = :assignmentId AND a.estudiante_id = m.estudiante_id),
                    (SELECT COALESCE(SUM(CASE WHEN a.estado IN ('PRESENTE', 'TARDE', 'JUSTIFICADO')
@@ -97,15 +86,10 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
                      WHERE a.asignacion_id = :assignmentId AND a.estudiante_id = m.estudiante_id)
               FROM matriculas m
               JOIN estudiantes e ON e.id = m.estudiante_id
-              LEFT JOIN evaluaciones ev
-                     ON ev.asignacion_id = :assignmentId AND ev.activa = TRUE
-              LEFT JOIN calificaciones c
-                     ON c.evaluacion_id = ev.id AND c.estudiante_id = m.estudiante_id
              WHERE m.grupo_id = :groupId AND m.estado = 'ACTIVA'
-             GROUP BY m.estudiante_id, e.nombres, e.apellidos, e.tipo_documento, e.numero_documento
              ORDER BY e.apellidos, e.nombres
             """, nativeQuery = true)
-    List<Object[]> findStudentSummaryRows(@Param("groupId") Long groupId,
+    List<Object[]> findRosterRows(@Param("groupId") Long groupId,
             @Param("assignmentId") Long assignmentId);
 
     @Query(value = """
@@ -197,12 +181,11 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
                 .toList();
     }
 
-    /** The students enrolled in the group of the assignment, with the aggregates of the assignment. */
-    default List<StudentSummary> studentsOf(Long groupId, Long assignmentId) {
-        return findStudentSummaryRows(groupId, assignmentId).stream()
-                .map(row -> new StudentSummary(asLong(row[0]), (String) row[1], (String) row[2], (String) row[3],
-                        (String) row[4], asBigDecimal(row[5]), asBigDecimal(row[6]), asLong(row[7]), asLong(row[8]),
-                        asBigDecimal(row[9]), asLong(row[10]), asLong(row[11])))
+    /** The actively enrolled students of the group of the assignment, with the attendance of it. */
+    default List<RosterEntry> rosterOf(Long groupId, Long assignmentId) {
+        return findRosterRows(groupId, assignmentId).stream()
+                .map(row -> new RosterEntry(asLong(row[0]), (String) row[1], (String) row[2], (String) row[3],
+                        (String) row[4], asLong(row[5]), asLong(row[6])))
                 .toList();
     }
 
@@ -268,13 +251,6 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
 
     private static Long asNullableLong(Object value) {
         return value == null ? null : ((Number) value).longValue();
-    }
-
-    private static BigDecimal asBigDecimal(Object value) {
-        if (value == null) {
-            return BigDecimal.ZERO;
-        }
-        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
     }
 
     private static BigDecimal asNullableBigDecimal(Object value) {

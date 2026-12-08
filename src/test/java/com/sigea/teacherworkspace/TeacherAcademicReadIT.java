@@ -334,6 +334,25 @@ class TeacherAcademicReadIT {
     }
 
     @Test
+    void theRosterAverageIncludesTheWeightedActivitiesOfTheAssignment() throws Exception {
+        var parcial = academic.assessment(ownAssignment, "Parcial 1", 80, 1, true);
+        academic.activity(ownAssignment, "Taller vencido", LocalDate.of(2026, 5, 1),
+                ActivityStatus.PUBLICADA, 20);
+        academic.grade(parcial, ana, new BigDecimal("4.0"));
+
+        // The roster and the gradebook share the same rule: the overdue activity without a
+        // delivery is a resolved 0, so Ana lands on 3.2 and the average is definitive.
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/students")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.students[1].id").value(ana.getId()))
+                .andExpect(jsonPath("$.students[1].average").value(closeTo(3.2, 0.001)))
+                .andExpect(jsonPath("$.students[1].averageStatus").value("DEFINITIVE"))
+                .andExpect(jsonPath("$.students[0].average").value(closeTo(0.0, 0.001)))
+                .andExpect(jsonPath("$.students[0].averageStatus").value("PROVISIONAL"));
+    }
+
+    @Test
     void anAssignmentWithoutWeightedColumnsHasAnEmptyGradebookGrid() throws Exception {
         mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/gradebook")
                         .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
