@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,12 +14,15 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.sigea.academic.AverageStatus;
+import com.sigea.academic.GradeItem;
+import com.sigea.academic.GradeOrigin;
 import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.service.AcademicAverageCalculator;
+import com.sigea.academic.service.AcademicAverageCalculator.AverageResult;
 import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.activities.Activity;
+import com.sigea.activities.ActivityType;
 import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.common.exception.ApiException;
@@ -27,10 +31,8 @@ import com.sigea.studentportal.repository.StudentPortalReadRepository;
 import com.sigea.studentportal.repository.StudentPortalReadRepository.ActivityItem;
 import com.sigea.studentportal.repository.StudentPortalReadRepository.AttendanceItem;
 import com.sigea.studentportal.repository.StudentPortalReadRepository.AttendanceTotals;
-import com.sigea.studentportal.repository.StudentPortalReadRepository.AverageAggregate;
-import com.sigea.studentportal.repository.StudentPortalReadRepository.GradeItem;
+import com.sigea.studentportal.repository.StudentPortalReadRepository.GradeItemRow;
 import com.sigea.studentportal.repository.StudentPortalReadRepository.RecentGradeItem;
-import com.sigea.studentportal.repository.StudentPortalReadRepository.SubjectAggregate;
 import com.sigea.studentportal.repository.StudentPortalReadRepository.SubmissionItem;
 import com.sigea.studentportal.dto.AttendanceAvailability;
 import com.sigea.studentportal.dto.StudentActivitiesResponse;
@@ -114,19 +116,24 @@ public class StudentPortalService {
         return new StudentDashboardResponse(metrics, nextActivities, recentGrades);
     }
 
-    /** The general average and the breakdown by subject, with the ungraded assessments at null. */
+    /** The general average and the breakdown by subject, with the ungraded items at null. */
     @Transactional(readOnly = true)
     public StudentGradesResponse grades(Long estudianteId) {
-        AverageAggregate general = readRepository.generalAverage(estudianteId);
-        Map<Long, List<GradeItem>> gradesBySubject = new LinkedHashMap<>();
-        for (GradeItem item : readRepository.gradeItems(estudianteId)) {
-            gradesBySubject.computeIfAbsent(item.subjectId(), key -> new ArrayList<>()).add(item);
+        LocalDate today = LocalDate.now();
+        Map<Long, List<GradeItemRow>> rowsBySubject = new LinkedHashMap<>();
+        for (GradeItemRow row : readRepository.gradeItemRowsOf(estudianteId)) {
+            rowsBySubject.computeIfAbsent(row.subjectId(), key -> new ArrayList<>()).add(row);
         }
 
-        List<StudentGradesResponse.SubjectView> subjects = readRepository.subjectAverages(estudianteId).stream()
-                .map(subject -> toSubjectView(subject, gradesBySubject.getOrDefault(subject.subjectId(), List.of())))
+        List<StudentGradesResponse.SubjectView> subjects = rowsBySubject.values().stream()
+                .sorted(Comparator.comparing(rows -> rows.getFirst().subject()))
+                .map(rows -> toSubjectView(rows, today))
                 .toList();
-        return new StudentGradesResponse(average(general), status(general), subjects);
+        List<GradeItem> everyItem = rowsBySubject.values().stream()
+                .flatMap(rows -> rows.stream().map(StudentPortalService::toGradeItem))
+                .toList();
+        AverageResult general = AcademicAverageCalculator.average(everyItem, today);
+        return new StudentGradesResponse(general.average(), general.status(), subjects);
     }
 
     /** Only the published activities of the enrolled groups, with the derived delivery state. */
@@ -245,7 +252,11 @@ public class StudentPortalService {
     }
 
     private StudentDashboardResponse.MetricsView metrics(Long estudianteId) {
-        AverageAggregate general = readRepository.generalAverage(estudianteId);
+        AverageResult general = AcademicAverageCalculator.average(
+                readRepository.gradeItemRowsOf(estudianteId).stream()
+                        .map(StudentPortalService::toGradeItem)
+                        .toList(),
+                LocalDate.now());
         AttendanceTotals attendance = readRepository.attendanceTotals(estudianteId);
         Integer attendancePercentage = attendancePercentage(attendance);
 
@@ -253,22 +264,85 @@ public class StudentPortalService {
         int pending = count(activities, SubmissionStatus.PENDIENTE);
         int submitted = count(activities, SubmissionStatus.ENTREGADA);
         int graded = count(activities, SubmissionStatus.CALIFICADA);
-        return new StudentDashboardResponse.MetricsView(average(general), status(general), attendancePercentage,
+        return new StudentDashboardResponse.MetricsView(general.average(), general.status(), attendancePercentage,
                 attendancePercentage == null ? AttendanceAvailability.UNAVAILABLE : AttendanceAvailability.AVAILABLE,
                 pending, submitted, graded);
     }
 
-    private static StudentGradesResponse.SubjectView toSubjectView(SubjectAggregate subject,
-            List<GradeItem> grades) {
-        List<StudentGradesResponse.GradeView> gradeViews = grades.stream()
-                .map(item -> new StudentGradesResponse.GradeView(item.assessmentId(), item.assessment(),
-                        item.weight(), item.grade(), item.period(), null))
+    private static StudentGradesResponse.SubjectView toSubjectView(List<GradeItemRow> rows, LocalDate today) {
+        List<StudentGradesResponse.GradeView> gradeViews = rows.stream()
+                .filter(row -> GradeOrigin.EVALUACION.name().equals(row.origin()))
+                .map(row -> new StudentGradesResponse.GradeView(row.itemId(), row.label(), row.weight(),
+                        row.grade(), row.period(), null))
                 .toList();
-        BigDecimal weightedAverage = AcademicAverageCalculator.weightedAverage(subject.weightedSum(),
-                subject.ponderationSum());
-        AverageStatus averageStatus = AcademicAverageCalculator.status((int) subject.gradedCount(),
-                (int) subject.requiredCount(), subject.totalPonderation().intValue());
-        return new StudentGradesResponse.SubjectView(subject.subject(), weightedAverage, averageStatus, gradeViews);
+        List<StudentGradesResponse.ActivityGradeView> activityViews = rows.stream()
+                .filter(row -> GradeOrigin.ACTIVIDAD.name().equals(row.origin()))
+                .map(StudentPortalService::toActivityGradeView)
+                .toList();
+        AverageResult result = AcademicAverageCalculator.average(itemsOf(rows), today);
+        return new StudentGradesResponse.SubjectView(rows.getFirst().subject(), result.average(), result.status(),
+                gradeViews, activityViews, breakdownOf(rows, today));
+    }
+
+    /** The delivery state the average rule needs: null only when the student has no delivery. */
+    private static GradeItem toGradeItem(GradeItemRow row) {
+        return new GradeItem(row.itemId(), row.label(), GradeOrigin.valueOf(row.origin()), row.weight(),
+                row.grade(), itemSubmissionState(row), row.dueDate());
+    }
+
+    private static String itemSubmissionState(GradeItemRow row) {
+        if (!GradeOrigin.ACTIVIDAD.name().equals(row.origin()) || row.submissionId() == null) {
+            return null;
+        }
+        return row.grade() != null ? SubmissionStatus.CALIFICADA.name() : SubmissionStatus.ENTREGADA.name();
+    }
+
+    private static List<GradeItem> itemsOf(List<GradeItemRow> rows) {
+        return rows.stream().map(StudentPortalService::toGradeItem).toList();
+    }
+
+    private static StudentGradesResponse.ActivityGradeView toActivityGradeView(GradeItemRow row) {
+        SubmissionStatus status = row.submissionId() == null ? SubmissionStatus.PENDIENTE
+                : row.grade() != null ? SubmissionStatus.CALIFICADA : SubmissionStatus.ENTREGADA;
+        return new StudentGradesResponse.ActivityGradeView(row.itemId(), row.label(), activityTypeOf(row),
+                row.weight(), row.grade(), row.dueDate(), status, row.submissionId());
+    }
+
+    private static ActivityType activityTypeOf(GradeItemRow row) {
+        return row.activityType() == null ? ActivityType.TAREA : ActivityType.valueOf(row.activityType());
+    }
+
+    /**
+     * The subject seen by origin and by activity type. Each group is averaged with the same rule,
+     * so a breakdown can never disagree with the subject average it belongs to.
+     */
+    private static StudentGradesResponse.BreakdownView breakdownOf(List<GradeItemRow> rows, LocalDate today) {
+        List<StudentGradesResponse.OriginBreakdown> byOrigin = new ArrayList<>();
+        for (GradeOrigin origin : GradeOrigin.values()) {
+            List<GradeItemRow> ofOrigin = rows.stream()
+                    .filter(row -> origin.name().equals(row.origin()))
+                    .toList();
+            if (ofOrigin.isEmpty()) {
+                continue;
+            }
+            AverageResult result = AcademicAverageCalculator.average(itemsOf(ofOrigin), today);
+            byOrigin.add(new StudentGradesResponse.OriginBreakdown(origin, result.average(), result.status(),
+                    ofOrigin.stream().mapToInt(GradeItemRow::weight).sum()));
+        }
+
+        Map<ActivityType, List<GradeItemRow>> activitiesByType = new LinkedHashMap<>();
+        for (GradeItemRow row : rows) {
+            if (GradeOrigin.ACTIVIDAD.name().equals(row.origin())) {
+                activitiesByType.computeIfAbsent(activityTypeOf(row), key -> new ArrayList<>()).add(row);
+            }
+        }
+        List<StudentGradesResponse.TypeBreakdown> byType = new ArrayList<>();
+        activitiesByType.forEach((type, ofType) -> {
+            AverageResult result = AcademicAverageCalculator.average(itemsOf(ofType), today);
+            byType.add(new StudentGradesResponse.TypeBreakdown(type, result.average(), result.status(),
+                    ofType.stream().mapToInt(GradeItemRow::weight).sum()));
+        });
+        return new StudentGradesResponse.BreakdownView(byOrigin, byType);
     }
 
     private static StudentActivitiesResponse.ActivityView toActivityView(ActivityItem item) {
@@ -300,15 +374,6 @@ public class StudentPortalService {
 
     private static StudentProfileResponse.EnrollmentView emptyEnrollment() {
         return new StudentProfileResponse.EnrollmentView(null, null, null, null);
-    }
-
-    private static BigDecimal average(AverageAggregate aggregate) {
-        return AcademicAverageCalculator.weightedAverage(aggregate.weightedSum(), aggregate.ponderationSum());
-    }
-
-    private static AverageStatus status(AverageAggregate aggregate) {
-        return AcademicAverageCalculator.status((int) aggregate.gradedCount(), (int) aggregate.requiredCount(),
-                aggregate.totalPonderation().intValue());
     }
 
     private static int count(List<ActivityItem> activities, SubmissionStatus status) {

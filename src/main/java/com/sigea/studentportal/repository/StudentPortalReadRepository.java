@@ -3,6 +3,7 @@ package com.sigea.studentportal.repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,26 +31,17 @@ public interface StudentPortalReadRepository extends Repository<Enrollment, Long
     }
 
     /**
-     * Weighted average aggregates of a student across its active enrollments.
+     * One gradeable item of an enrolled group: an active assessment or a published activity that
+     * carries weight in the shared 100 % budget. The row is the raw material of the single
+     * academic rule; no average is aggregated in SQL, so the student portal cannot disagree with
+     * the teacher gradebook.
      *
-     * @param weightedSum sum of {@code nota * ponderacion} over the graded assessments
-     * @param ponderationSum sum of the weights of the graded assessments (ungraded ones excluded)
-     * @param gradedCount number of graded assessments
-     * @param requiredCount number of active assessments of the enrolled groups
-     * @param totalPonderation sum of the weights of every active assessment of the enrolled groups
+     * @param submissionId delivery of the student behind an activity, {@code null} without one
+     * @param dueDate due date of an activity, {@code null} for an assessment
+     * @param activityType pedagogical type of an activity, {@code null} for an assessment
      */
-    record AverageAggregate(BigDecimal weightedSum, BigDecimal ponderationSum, long gradedCount,
-            long requiredCount, BigDecimal totalPonderation) {
-    }
-
-    /** The same aggregates, grouped by subject. */
-    record SubjectAggregate(Long subjectId, String subject, BigDecimal weightedSum, BigDecimal ponderationSum,
-            long gradedCount, long requiredCount, BigDecimal totalPonderation) {
-    }
-
-    /** An active assessment of an enrolled group with the grade of the student, if any. */
-    record GradeItem(Long assessmentId, Long subjectId, String assessment, int weight, BigDecimal grade,
-            Integer period) {
+    record GradeItemRow(Long subjectId, String subject, Long itemId, String label, String origin, int weight,
+            BigDecimal grade, Long submissionId, LocalDate dueDate, Integer period, String activityType) {
     }
 
     /** Attendance counters of a student across its active enrollments. */
@@ -85,57 +77,15 @@ public interface StudentPortalReadRepository extends Repository<Enrollment, Long
             """, nativeQuery = true)
     List<Object[]> findActiveEnrollmentRows(@Param("estudianteId") Long estudianteId);
 
+    /**
+     * Every gradeable item of the student in one statement: the active assessments and the
+     * published activities that carry weight. A missing grade is a {@code null}, never a zero;
+     * a missing delivery is a {@code null} submission id. The statement is plain portable SQL and
+     * the display order is applied by the mapper, because an assessment has no due date to sort by.
+     */
     @Query(value = """
-            SELECT COALESCE(SUM(c.nota * ev.ponderacion), 0),
-                   COALESCE(SUM(ev.ponderacion), 0),
-                   COUNT(c.id),
-                   (SELECT COUNT(*) FROM evaluaciones ev2
-                      JOIN asignaciones_docentes a2 ON a2.id = ev2.asignacion_id
-                     WHERE ev2.activa = TRUE
-                       AND EXISTS (SELECT 1 FROM matriculas m2
-                                    WHERE m2.grupo_id = a2.grupo_id
-                                      AND m2.estudiante_id = :estudianteId
-                                      AND m2.estado = 'ACTIVA')),
-                   (SELECT COALESCE(SUM(ev3.ponderacion), 0) FROM evaluaciones ev3
-                      JOIN asignaciones_docentes a3 ON a3.id = ev3.asignacion_id
-                     WHERE ev3.activa = TRUE
-                       AND EXISTS (SELECT 1 FROM matriculas m3
-                                    WHERE m3.grupo_id = a3.grupo_id
-                                      AND m3.estudiante_id = :estudianteId
-                                      AND m3.estado = 'ACTIVA'))
-              FROM calificaciones c
-              JOIN evaluaciones ev ON ev.id = c.evaluacion_id AND ev.activa = TRUE
-              JOIN asignaciones_docentes a ON a.id = ev.asignacion_id
-             WHERE c.estudiante_id = :estudianteId
-               AND EXISTS (SELECT 1 FROM matriculas m
-                            WHERE m.grupo_id = a.grupo_id
-                              AND m.estudiante_id = :estudianteId
-                              AND m.estado = 'ACTIVA')
-            """, nativeQuery = true)
-    List<Object[]> findGeneralAverageRows(@Param("estudianteId") Long estudianteId);
-
-    @Query(value = """
-            SELECT s.id, s.nombre,
-                   COALESCE(SUM(c.nota * ev.ponderacion), 0),
-                   COALESCE(SUM(CASE WHEN c.id IS NOT NULL THEN ev.ponderacion ELSE 0 END), 0),
-                   COUNT(c.id),
-                   COUNT(ev.id),
-                   COALESCE(SUM(ev.ponderacion), 0)
-              FROM asignaturas s
-              JOIN asignaciones_docentes a ON a.asignatura_id = s.id
-              JOIN evaluaciones ev ON ev.asignacion_id = a.id AND ev.activa = TRUE
-              LEFT JOIN calificaciones c ON c.evaluacion_id = ev.id AND c.estudiante_id = :estudianteId
-             WHERE EXISTS (SELECT 1 FROM matriculas m
-                            WHERE m.grupo_id = a.grupo_id
-                              AND m.estudiante_id = :estudianteId
-                              AND m.estado = 'ACTIVA')
-             GROUP BY s.id, s.nombre
-             ORDER BY s.nombre
-            """, nativeQuery = true)
-    List<Object[]> findSubjectAverageRows(@Param("estudianteId") Long estudianteId);
-
-    @Query(value = """
-            SELECT ev.id, s.id, ev.nombre, ev.ponderacion, c.nota, ev.periodo
+            SELECT s.id, s.nombre, ev.id, ev.nombre, 'EVALUACION', ev.ponderacion,
+                   c.nota, NULL, NULL, ev.periodo, NULL
               FROM evaluaciones ev
               JOIN asignaciones_docentes a ON a.id = ev.asignacion_id
               JOIN asignaturas s ON s.id = a.asignatura_id
@@ -145,7 +95,20 @@ public interface StudentPortalReadRepository extends Repository<Enrollment, Long
                             WHERE m.grupo_id = a.grupo_id
                               AND m.estudiante_id = :estudianteId
                               AND m.estado = 'ACTIVA')
-             ORDER BY s.nombre, ev.id
+            UNION ALL
+            SELECT s.id, s.nombre, act.id, act.titulo, 'ACTIVIDAD', act.ponderacion,
+                   ent.nota, ent.id, act.fecha_limite, NULL, act.tipo
+              FROM actividades act
+              JOIN asignaciones_docentes a ON a.id = act.asignacion_id
+              JOIN asignaturas s ON s.id = a.asignatura_id
+              LEFT JOIN entregas_actividades ent
+                     ON ent.actividad_id = act.id AND ent.estudiante_id = :estudianteId
+             WHERE act.estado = 'PUBLICADA'
+               AND act.ponderacion IS NOT NULL
+               AND EXISTS (SELECT 1 FROM matriculas m
+                            WHERE m.grupo_id = a.grupo_id
+                              AND m.estudiante_id = :estudianteId
+                              AND m.estado = 'ACTIVA')
             """, nativeQuery = true)
     List<Object[]> findGradeItemRows(@Param("estudianteId") Long estudianteId);
 
@@ -233,27 +196,21 @@ public interface StudentPortalReadRepository extends Repository<Enrollment, Long
                 asLong(row[5])));
     }
 
-    /** The weighted average aggregates of the student across its active enrollments. */
-    default AverageAggregate generalAverage(Long estudianteId) {
-        return findGeneralAverageRows(estudianteId).stream().findFirst()
-                .map(row -> new AverageAggregate(asBigDecimal(row[0]), asBigDecimal(row[1]), asLong(row[2]),
-                        asLong(row[3]), asBigDecimal(row[4])))
-                .orElseGet(() -> new AverageAggregate(BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L, BigDecimal.ZERO));
-    }
-
-    /** The averages of the student grouped by subject. */
-    default List<SubjectAggregate> subjectAverages(Long estudianteId) {
-        return findSubjectAverageRows(estudianteId).stream()
-                .map(row -> new SubjectAggregate(asLong(row[0]), (String) row[1], asBigDecimal(row[2]),
-                        asBigDecimal(row[3]), asLong(row[4]), asLong(row[5]), asBigDecimal(row[6])))
-                .toList();
-    }
-
-    /** The active assessments of the enrolled groups with the grade of the student, if any. */
-    default List<GradeItem> gradeItems(Long estudianteId) {
+    /**
+     * Every gradeable item of the student, ordered as the student reads them: assessments first
+     * by id, then activities by due date and id. The order lives here and not in SQL so the
+     * statement stays portable across the local MySQL and the PostgreSQL of production.
+     */
+    default List<GradeItemRow> gradeItemRowsOf(Long estudianteId) {
         return findGradeItemRows(estudianteId).stream()
-                .map(row -> new GradeItem(asLong(row[0]), asLong(row[1]), (String) row[2], (int) asLong(row[3]),
-                        asNullableBigDecimal(row[4]), row[5] == null ? null : (int) asLong(row[5])))
+                .map(row -> new GradeItemRow(asLong(row[0]), (String) row[1], asLong(row[2]), (String) row[3],
+                        (String) row[4], (int) asLong(row[5]), asNullableBigDecimal(row[6]),
+                        row[7] == null ? null : asLong(row[7]), asLocalDate(row[8]),
+                        row[9] == null ? null : (int) asLong(row[9]), (String) row[10]))
+                .sorted(Comparator
+                        .comparingInt((GradeItemRow item) -> "EVALUACION".equals(item.origin()) ? 0 : 1)
+                        .thenComparing(GradeItemRow::dueDate, Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
+                        .thenComparing(GradeItemRow::itemId))
                 .toList();
     }
 
@@ -299,13 +256,6 @@ public interface StudentPortalReadRepository extends Repository<Enrollment, Long
 
     private static long asLong(Object value) {
         return value == null ? 0L : ((Number) value).longValue();
-    }
-
-    private static BigDecimal asBigDecimal(Object value) {
-        if (value == null) {
-            return BigDecimal.ZERO;
-        }
-        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
     }
 
     private static BigDecimal asNullableBigDecimal(Object value) {
