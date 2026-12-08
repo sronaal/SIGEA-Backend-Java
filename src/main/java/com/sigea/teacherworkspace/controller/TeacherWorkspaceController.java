@@ -38,6 +38,7 @@ import com.sigea.teacherworkspace.dto.AttendanceUpsertRequest;
 import com.sigea.teacherworkspace.dto.GradeBatchRequest;
 import com.sigea.teacherworkspace.dto.GradeBatchResponse;
 import com.sigea.teacherworkspace.dto.GradeSubmissionRequest;
+import com.sigea.teacherworkspace.dto.GradebookResponse;
 import com.sigea.teacherworkspace.dto.SubmissionView;
 import com.sigea.teacherworkspace.dto.TeacherAssignmentsResponse;
 
@@ -84,6 +85,14 @@ public class TeacherWorkspaceController {
             @PathVariable("id") Long assignmentId) {
         AuthenticatedActor actor = AuthenticatedActor.from(jwt);
         return ResponseEntity.ok(teacherWorkspaceService.studentsOf(assignmentId, actor.usuarioId()));
+    }
+
+    /** The unified gradebook of one of the assignments of the professor: columns, rows and totals. */
+    @GetMapping("/assignments/{id}/gradebook")
+    public ResponseEntity<GradebookResponse> gradebook(@AuthenticationPrincipal Jwt jwt,
+            @PathVariable("id") Long assignmentId) {
+        AuthenticatedActor actor = AuthenticatedActor.from(jwt);
+        return ResponseEntity.ok(teacherWorkspaceService.gradebook(assignmentId, actor.usuarioId()));
     }
 
     /** The attendance records of a session of one of the assignments of the professor. */

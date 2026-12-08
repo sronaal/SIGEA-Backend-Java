@@ -2,7 +2,11 @@ package com.sigea.teacherworkspace.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -10,19 +14,25 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.AcademicGroup;
 import com.sigea.academic.AverageStatus;
+import com.sigea.academic.GradeItem;
+import com.sigea.academic.GradeOrigin;
 import com.sigea.academic.TeacherAssignment;
 import com.sigea.academic.service.AcademicAverageCalculator;
+import com.sigea.academic.service.AcademicAverageCalculator.AverageResult;
 import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
 import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.common.exception.ApiException;
+import com.sigea.submissions.SubmissionStatus;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.ActivitySummary;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.AssessmentSummary;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.AssignmentSummary;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradeRecord;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradebookCellRow;
+import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.GradebookColumnRow;
 import com.sigea.teacherworkspace.repository.TeacherWorkspaceReadRepository.StudentSummary;
 import com.sigea.teacherworkspace.dto.ActivityView;
 import com.sigea.teacherworkspace.dto.AssessmentGradesResponse;
@@ -32,6 +42,11 @@ import com.sigea.teacherworkspace.dto.AssignmentAssessmentsResponse;
 import com.sigea.teacherworkspace.dto.AssignmentStudentsResponse;
 import com.sigea.teacherworkspace.dto.AssignmentView;
 import com.sigea.teacherworkspace.dto.GradeRecordView;
+import com.sigea.teacherworkspace.dto.GradebookResponse;
+import com.sigea.teacherworkspace.dto.GradebookResponse.GradebookCell;
+import com.sigea.teacherworkspace.dto.GradebookResponse.GradebookColumn;
+import com.sigea.teacherworkspace.dto.GradebookResponse.GradebookRow;
+import com.sigea.teacherworkspace.dto.GradebookResponse.GradebookTotals;
 import com.sigea.teacherworkspace.dto.StudentView;
 import com.sigea.teacherworkspace.dto.TeacherAssignmentView;
 import com.sigea.teacherworkspace.dto.TeacherAssignmentsResponse;
@@ -146,6 +161,126 @@ public class TeacherWorkspaceService {
     private static ApiException assessmentNotFound() {
         return new ApiException(HttpStatus.NOT_FOUND, TeacherAssignmentGuard.RESOURCE_NOT_FOUND,
                 ASSESSMENT_NOT_FOUND_MESSAGE);
+    }
+
+    /**
+     * The unified gradebook of the assignment (specification F4 §1.3): one column per active
+     * assessment and per weighted activity of the shared 100 % budget, one row per actively
+     * enrolled student, and the cell of each student in each column. The row average and the
+     * class totals come from the single academic rule, so the gradebook can never disagree with
+     * the student portal. The whole grid is read with three fixed queries, never one per row.
+     *
+     * @param assignmentId the assignment of the route
+     * @param professorId the professor of the session
+     * @return the columns, the rows and the consolidated totals of the class
+     * @throws ApiException a 404 when the assignment is not the one of the professor of the session
+     */
+    @Transactional(readOnly = true)
+    public GradebookResponse gradebook(Long assignmentId, Long professorId) {
+        TeacherAssignment assignment = assignmentGuard.requireOwned(assignmentId, professorId);
+        AcademicGroup group = assignment.getGroup();
+        LocalDate today = LocalDate.now();
+
+        List<Column> columns = readRepository.gradebookColumnsOf(assignmentId).stream()
+                .map(TeacherWorkspaceService::toColumn)
+                .toList();
+        Map<CellKey, Cell> cells = indexCells(readRepository.gradebookCellsOf(group.getId(), assignmentId));
+
+        List<GradebookRow> rows = new ArrayList<>();
+        List<GradeItem> classItems = new ArrayList<>();
+        int columnWeight = columns.stream().mapToInt(Column::weight).sum();
+        int requiredCells = 0;
+        int resolvedCells = 0;
+
+        for (StudentSummary student : readRepository.studentsOf(group.getId(), assignmentId)) {
+            List<GradeItem> items = new ArrayList<>(columns.size());
+            List<GradebookCell> viewCells = new ArrayList<>(columns.size());
+            for (Column column : columns) {
+                Cell cell = cells.get(new CellKey(student.studentId(), column.origin(), column.id()));
+                GradeItem item = new GradeItem(column.id(), column.label(), column.origin(), column.weight(),
+                        cell == null ? null : cell.grade(), itemSubmissionStatus(column, cell), column.dueDate());
+                items.add(item);
+                viewCells.add(new GradebookCell(cell == null ? null : cell.grade(), cellStatus(column, cell),
+                        cell == null ? null : cell.submissionId()));
+                if (column.weight() > 0) {
+                    requiredCells++;
+                    if (AcademicAverageCalculator.isResolved(item, today)) {
+                        resolvedCells++;
+                    }
+                }
+            }
+            AverageResult result = AcademicAverageCalculator.average(items, today);
+            rows.add(new GradebookRow(student.studentId(), student.nombres(), student.apellidos(),
+                    result.average(), result.status(), viewCells));
+            classItems.addAll(items);
+        }
+
+        AverageResult consolidated = AcademicAverageCalculator.average(classItems, today);
+        GradebookTotals totals = new GradebookTotals(consolidated.weightedSum(), consolidated.activeWeight(),
+                consolidated.average(),
+                AcademicAverageCalculator.status(resolvedCells, requiredCells, columnWeight));
+        AssignmentView header = new AssignmentView(assignment.getId(), assignment.getSubject().getNombre(),
+                group.getGrado(), group.getGrupo(), group.getAnioLectivo());
+        return new GradebookResponse(header, totals,
+                columns.stream().map(TeacherWorkspaceService::toColumnView).toList(), rows);
+    }
+
+    /** A column of the gradebook with the due date the average rule needs. */
+    private record Column(Long id, String label, GradeOrigin origin, int weight, ActivityType kind,
+            LocalDate dueDate) {
+    }
+
+    /** A persisted cell: the grade of a student in a column and the delivery behind it. */
+    private record Cell(BigDecimal grade, Long submissionId) {
+    }
+
+    /**
+     * The identity of a cell. The identifiers of {@code evaluaciones} and {@code actividades}
+     * are independent auto-increment columns, so a cell is only identified by the origin and
+     * the identifier together: an assessment and an activity can perfectly share the same id.
+     */
+    private record CellKey(Long studentId, GradeOrigin origin, Long itemId) {
+    }
+
+    private static Column toColumn(GradebookColumnRow row) {
+        return new Column(row.id(), row.label(), GradeOrigin.valueOf(row.origin()), row.weight(),
+                row.kind() == null ? null : ActivityType.valueOf(row.kind()), row.dueDate());
+    }
+
+    private static GradebookColumn toColumnView(Column column) {
+        return new GradebookColumn(column.id(), column.label(), column.origin(), column.weight(), column.kind());
+    }
+
+    private static Map<CellKey, Cell> indexCells(List<GradebookCellRow> rows) {
+        Map<CellKey, Cell> index = new HashMap<>();
+        for (GradebookCellRow row : rows) {
+            index.put(new CellKey(row.studentId(), GradeOrigin.valueOf(row.origin()), row.itemId()),
+                    new Cell(row.grade(), row.submissionId()));
+        }
+        return index;
+    }
+
+    /**
+     * The delivery state the average rule sees: {@code null} when the student has no delivery,
+     * the only state that lets an overdue activity count as zero (specification DP-2), and the
+     * derived state of the existing delivery otherwise.
+     */
+    private static String itemSubmissionStatus(Column column, Cell cell) {
+        if (column.origin() != GradeOrigin.ACTIVIDAD || cell == null) {
+            return null;
+        }
+        return cell.grade() != null ? SubmissionStatus.CALIFICADA.name() : SubmissionStatus.ENTREGADA.name();
+    }
+
+    /** The delivery state the professor sees: a missing delivery of an activity is PENDIENTE. */
+    private static SubmissionStatus cellStatus(Column column, Cell cell) {
+        if (column.origin() != GradeOrigin.ACTIVIDAD) {
+            return null;
+        }
+        if (cell == null) {
+            return SubmissionStatus.PENDIENTE;
+        }
+        return cell.grade() != null ? SubmissionStatus.CALIFICADA : SubmissionStatus.ENTREGADA;
     }
 
     private static TeacherAssignmentView toView(AssignmentSummary summary) {

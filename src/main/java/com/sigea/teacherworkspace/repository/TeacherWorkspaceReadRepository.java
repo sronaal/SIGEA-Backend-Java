@@ -2,6 +2,7 @@ package com.sigea.teacherworkspace.repository;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.Comparator;
 import java.util.List;
 
 import org.springframework.data.jpa.repository.Query;
@@ -53,6 +54,17 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
 
     /** An actively enrolled student with the grade of the assessment, or {@code null} without a grade. */
     record GradeRecord(Long studentId, String studentName, BigDecimal grade) {
+    }
+
+    /**
+     * A column of the gradebook: an active assessment or a weighted activity of the shared 100 %
+     * budget, with the due date the average rule needs to decide whether an activity is overdue.
+     */
+    record GradebookColumnRow(Long id, String label, String origin, int weight, String kind, LocalDate dueDate) {
+    }
+
+    /** A persisted cell of the gradebook: the grade of a student in a column and its delivery. */
+    record GradebookCellRow(Long studentId, Long itemId, String origin, BigDecimal grade, Long submissionId) {
     }
 
     @Query(value = """
@@ -123,6 +135,47 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
             """)
     Long findActiveWeight(@Param("assignmentId") Long assignmentId);
 
+    /**
+     * Every column of the gradebook in one statement: the active assessments and the weighted
+     * activities. The inactive assessments and the activities without a weight are not columns,
+     * so they never reach the response. The statement is plain portable SQL (no dialect
+     * function); the order of the columns is applied by the mapper, because the due date of an
+     * assessment does not exist and cannot share a sort column with the due date of an activity.
+     */
+    @Query(value = """
+            SELECT ev.id, ev.nombre, 'EVALUACION', ev.ponderacion, NULL, NULL, 0
+              FROM evaluaciones ev
+             WHERE ev.asignacion_id = :assignmentId AND ev.activa = TRUE
+            UNION ALL
+            SELECT act.id, act.titulo, 'ACTIVIDAD', act.ponderacion, act.tipo, act.fecha_limite, 1
+              FROM actividades act
+             WHERE act.asignacion_id = :assignmentId AND act.ponderacion IS NOT NULL
+            """, nativeQuery = true)
+    List<Object[]> findGradebookColumnRows(@Param("assignmentId") Long assignmentId);
+
+    /**
+     * Every cell of the gradebook in one statement: the grades of the active assessments and the
+     * deliveries of the weighted activities of the actively enrolled students. A student without
+     * a row simply has no cell here, so the absence of a row is never fabricated into a grade.
+     */
+    @Query(value = """
+            SELECT m.estudiante_id, c.evaluacion_id, 'EVALUACION', c.nota, NULL
+              FROM matriculas m
+              JOIN calificaciones c ON c.estudiante_id = m.estudiante_id
+             WHERE m.grupo_id = :groupId AND m.estado = 'ACTIVA'
+               AND c.evaluacion_id IN (SELECT ev.id FROM evaluaciones ev
+                                        WHERE ev.asignacion_id = :assignmentId AND ev.activa = TRUE)
+            UNION ALL
+            SELECT m.estudiante_id, act.id, 'ACTIVIDAD', s.nota, s.id
+              FROM matriculas m
+              JOIN entregas_actividades s ON s.estudiante_id = m.estudiante_id
+              JOIN actividades act ON act.id = s.actividad_id
+             WHERE m.grupo_id = :groupId AND m.estado = 'ACTIVA'
+               AND act.asignacion_id = :assignmentId AND act.ponderacion IS NOT NULL
+            """, nativeQuery = true)
+    List<Object[]> findGradebookCellRows(@Param("groupId") Long groupId,
+            @Param("assignmentId") Long assignmentId);
+
     @Query(value = """
             SELECT e.id, CONCAT(e.nombres, ' ', e.apellidos), c.nota
               FROM matriculas m
@@ -174,8 +227,7 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
         return Math.toIntExact(findActiveWeight(assignmentId));
     }
 
-    /**
-     * The actively enrolled students of the group of the assignment with the grade of the
+    /** The actively enrolled students of the group of the assignment with the grade of the
      * assessment; a student without a grade keeps a {@code null} grade.
      */
     default List<GradeRecord> gradeRecordsOf(Long assignmentId, Long assessmentId) {
@@ -184,8 +236,38 @@ public interface TeacherWorkspaceReadRepository extends Repository<TeacherAssign
                 .toList();
     }
 
+    /**
+     * Every column of the gradebook of the assignment: the active assessments ordered by id,
+     * then the weighted activities ordered by due date and id. The order is applied here and
+     * not in SQL, so the statement stays portable across the local MySQL and the PostgreSQL of
+     * production.
+     */
+    default List<GradebookColumnRow> gradebookColumnsOf(Long assignmentId) {
+        return findGradebookColumnRows(assignmentId).stream()
+                .map(row -> new GradebookColumnRow(asNullableLong(row[0]), (String) row[1], (String) row[2],
+                        (int) asLong(row[3]), (String) row[4], asLocalDate(row[5])))
+                .sorted(Comparator
+                        .comparingInt((GradebookColumnRow row) -> "EVALUACION".equals(row.origin()) ? 0 : 1)
+                        .thenComparing(GradebookColumnRow::dueDate,
+                                Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
+                        .thenComparing(GradebookColumnRow::id))
+                .toList();
+    }
+
+    /** Every persisted cell of the gradebook of the group, indexed later by student and column. */
+    default List<GradebookCellRow> gradebookCellsOf(Long groupId, Long assignmentId) {
+        return findGradebookCellRows(groupId, assignmentId).stream()
+                .map(row -> new GradebookCellRow(asNullableLong(row[0]), asNullableLong(row[1]), (String) row[2],
+                        asNullableBigDecimal(row[3]), asNullableLong(row[4])))
+                .toList();
+    }
+
     private static long asLong(Object value) {
         return value == null ? 0L : ((Number) value).longValue();
+    }
+
+    private static Long asNullableLong(Object value) {
+        return value == null ? null : ((Number) value).longValue();
     }
 
     private static BigDecimal asBigDecimal(Object value) {

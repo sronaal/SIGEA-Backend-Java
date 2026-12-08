@@ -84,11 +84,33 @@ public final class AcademicAverageCalculator {
     /**
      * The outcome of the unified average over assessments and activities.
      *
+     * @param weightedSum the numerator {@code SUM(nota * ponderacion)} of the resolved items, or
+     *        {@code null} when there was no item to weigh
      * @param average the average with one decimal, or {@code null} when nothing is computable
      * @param status the state of the average
      * @param activeWeight the sum of the weights of the resolved items
      */
-    public record AverageResult(BigDecimal average, AverageStatus status, int activeWeight) {
+    public record AverageResult(BigDecimal weightedSum, BigDecimal average, AverageStatus status, int activeWeight) {
+    }
+
+    /**
+     * Whether an item already contributes to the average: it has a grade, or it is an overdue
+     * activity without a submission (counted as 0). This is the single definition of a resolved
+     * item; the average and the gradebook totals both derive from it.
+     *
+     * @param item the item to resolve
+     * @param today the reference date used to decide whether an activity is overdue
+     * @return {@code true} when the item already counts towards the average
+     */
+    public static boolean isResolved(GradeItem item, LocalDate today) {
+        Objects.requireNonNull(today, "today");
+        if (item.grade() != null) {
+            return true;
+        }
+        return item.origin() == GradeOrigin.ACTIVIDAD
+                && item.dueDate() != null
+                && item.dueDate().isBefore(today)
+                && item.submissionStatus() == null;
     }
 
     /**
@@ -99,12 +121,12 @@ public final class AcademicAverageCalculator {
      *
      * @param items the assessments and activities to weigh
      * @param today the reference date used to decide whether an activity is overdue
-     * @return the average, its status and the active weight
+     * @return the weighted sum, the average, its status and the active weight
      */
     public static AverageResult average(List<GradeItem> items, LocalDate today) {
         Objects.requireNonNull(today, "today");
         if (items == null || items.isEmpty()) {
-            return new AverageResult(null, AverageStatus.UNAVAILABLE, 0);
+            return new AverageResult(null, null, AverageStatus.UNAVAILABLE, 0);
         }
 
         BigDecimal weightedSum = BigDecimal.ZERO;
@@ -112,16 +134,8 @@ public final class AcademicAverageCalculator {
         boolean everyPositiveItemResolved = true;
 
         for (GradeItem item : items) {
-            boolean graded = item.grade() != null;
-            boolean overdueWithoutSubmission = !graded
-                    && item.origin() == GradeOrigin.ACTIVIDAD
-                    && item.dueDate() != null
-                    && item.dueDate().isBefore(today)
-                    && item.submissionStatus() == null;
-            boolean resolved = graded || overdueWithoutSubmission;
-
-            if (resolved) {
-                BigDecimal contribution = graded ? item.grade() : BigDecimal.ZERO;
+            if (isResolved(item, today)) {
+                BigDecimal contribution = item.grade() != null ? item.grade() : BigDecimal.ZERO;
                 weightedSum = weightedSum.add(contribution.multiply(BigDecimal.valueOf(item.weight())));
                 activeWeight += item.weight();
             } else if (item.weight() > 0) {
@@ -141,7 +155,7 @@ public final class AcademicAverageCalculator {
         BigDecimal average = activeWeight == 0
                 ? null
                 : weightedSum.divide(BigDecimal.valueOf(activeWeight), 1, RoundingMode.HALF_UP);
-        return new AverageResult(average, status, activeWeight);
+        return new AverageResult(weightedSum, average, status, activeWeight);
     }
 
 }

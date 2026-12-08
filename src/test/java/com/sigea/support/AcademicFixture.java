@@ -127,6 +127,14 @@ public class AcademicFixture {
                 fechaLimite, estado, ActivityType.TAREA));
     }
 
+    /** An activity that consumes part of the shared 100 % weight budget of the assignment. */
+    public Activity activity(TeacherAssignment assignment, String titulo, LocalDate fechaLimite,
+            ActivityStatus estado, Integer ponderacion) {
+        Activity activity = activity(assignment, titulo, fechaLimite, estado);
+        activity.setPonderacion(ponderacion);
+        return activityRepository.save(activity);
+    }
+
     public Submission submission(Activity activity, Student student, BigDecimal nota) {
         return submissionRepository.save(new Submission(activity, student, "Contenido entregado", null,
                 LocalDateTime.of(2026, 5, 20, 10, 0), nota, null));
