@@ -2,6 +2,7 @@ package com.sigea.guardianaccess;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -253,6 +254,13 @@ class GuardianAccessIT {
                 .andExpect(jsonPath("$.metrics.attendanceStatus").value("AVAILABLE"))
                 .andExpect(jsonPath("$.activities.length()").value(1))
                 .andExpect(jsonPath("$.activities[0].status").value("PENDIENTE"))
+                .andExpect(jsonPath("$.subjects.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].subject").value(startsWith("Matematicas")))
+                .andExpect(jsonPath("$.subjects[0].average").value(4.4))
+                .andExpect(jsonPath("$.subjects[0].averageStatus").value("DEFINITIVE"))
+                .andExpect(jsonPath("$.subjects[0].grades.length()").value(2))
+                .andExpect(jsonPath("$.subjects[0].grades[0].origin").value("EVALUACION"))
+                .andExpect(jsonPath("$.subjects[0].grades[0].submissionStatus").value(nullValue()))
                 .andExpect(jsonPath("$.session.expiresAt").isNotEmpty());
     }
 

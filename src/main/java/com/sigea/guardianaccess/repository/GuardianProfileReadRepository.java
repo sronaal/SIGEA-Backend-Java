@@ -3,6 +3,7 @@ package com.sigea.guardianaccess.repository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,16 +31,17 @@ public interface GuardianProfileReadRepository extends Repository<Enrollment, Lo
     }
 
     /**
-     * Weighted average aggregates of a student inside a group.
+     * One gradeable item of the group: an active assessment or a published activity that carries
+     * weight in the shared 100 % budget. The row is the raw material of the single academic rule;
+     * no average is aggregated in SQL, so the guardian can never see a number the professor does
+     * not see.
      *
-     * @param weightedSum sum of {@code nota * ponderacion} over the graded assessments
-     * @param ponderationSum sum of the weights of the graded assessments (ungraded ones excluded)
-     * @param gradedCount number of graded assessments
-     * @param requiredCount number of active assessments of the group
-     * @param totalPonderation sum of the weights of every active assessment of the group
+     * @param submissionId delivery of the student behind an activity, {@code null} without one
+     * @param dueDate due date of an activity, {@code null} for an assessment
+     * @param activityType pedagogical type of an activity, {@code null} for an assessment
      */
-    record WeightedAverage(BigDecimal weightedSum, BigDecimal ponderationSum, long gradedCount,
-            long requiredCount, BigDecimal totalPonderation) {
+    record GradeItemRow(Long subjectId, String subject, Long itemId, String label, String origin, int weight,
+            BigDecimal grade, Long submissionId, LocalDate dueDate, Integer period, String activityType) {
     }
 
     /** Attendance counters of a student inside a group. */
@@ -62,24 +64,32 @@ public interface GuardianProfileReadRepository extends Repository<Enrollment, Lo
             """, nativeQuery = true)
     List<Object[]> findActiveEnrollmentRows(@Param("estudianteId") Long estudianteId);
 
+    /**
+     * Every gradeable item of the student inside the group in one statement: the active
+     * assessments and the published activities that carry weight. The statement is plain portable
+     * SQL and the display order is applied by the mapper.
+     */
     @Query(value = """
-            SELECT COALESCE(SUM(c.nota * e.ponderacion), 0),
-                   COALESCE(SUM(e.ponderacion), 0),
-                   COUNT(c.id),
-                   (SELECT COUNT(*) FROM evaluaciones e2
-                      JOIN asignaciones_docentes a2 ON a2.id = e2.asignacion_id
-                     WHERE a2.grupo_id = :grupoId AND e2.activa = TRUE),
-                   (SELECT COALESCE(SUM(e3.ponderacion), 0) FROM evaluaciones e3
-                      JOIN asignaciones_docentes a3 ON a3.id = e3.asignacion_id
-                     WHERE a3.grupo_id = :grupoId AND e3.activa = TRUE)
-              FROM calificaciones c
-              JOIN evaluaciones e ON e.id = c.evaluacion_id
-              JOIN asignaciones_docentes a ON a.id = e.asignacion_id
-             WHERE c.estudiante_id = :estudianteId
-               AND a.grupo_id = :grupoId
-               AND e.activa = TRUE
+            SELECT s.id, s.nombre, ev.id, ev.nombre, 'EVALUACION', ev.ponderacion,
+                   c.nota, NULL, NULL, ev.periodo, NULL
+              FROM evaluaciones ev
+              JOIN asignaciones_docentes a ON a.id = ev.asignacion_id
+              JOIN asignaturas s ON s.id = a.asignatura_id
+              LEFT JOIN calificaciones c ON c.evaluacion_id = ev.id AND c.estudiante_id = :estudianteId
+             WHERE a.grupo_id = :grupoId AND ev.activa = TRUE
+            UNION ALL
+            SELECT s.id, s.nombre, act.id, act.titulo, 'ACTIVIDAD', act.ponderacion,
+                   ent.nota, ent.id, act.fecha_limite, NULL, act.tipo
+              FROM actividades act
+              JOIN asignaciones_docentes a ON a.id = act.asignacion_id
+              JOIN asignaturas s ON s.id = a.asignatura_id
+              LEFT JOIN entregas_actividades ent
+                     ON ent.actividad_id = act.id AND ent.estudiante_id = :estudianteId
+             WHERE a.grupo_id = :grupoId
+               AND act.estado = 'PUBLICADA'
+               AND act.ponderacion IS NOT NULL
             """, nativeQuery = true)
-    List<Object[]> findWeightedAverageRows(@Param("estudianteId") Long estudianteId,
+    List<Object[]> findGradeItemRows(@Param("estudianteId") Long estudianteId,
             @Param("grupoId") Long grupoId);
 
     @Query(value = """
@@ -120,15 +130,23 @@ public interface GuardianProfileReadRepository extends Repository<Enrollment, Lo
                 asLong(row[5])));
     }
 
-    /** The weighted average aggregates of the student inside the group. */
-    default WeightedAverage weightedAverage(Long estudianteId, Long grupoId) {
-        return findWeightedAverageRows(estudianteId, grupoId).stream().findFirst().map(row -> new WeightedAverage(
-                asBigDecimal(row[0]),
-                asBigDecimal(row[1]),
-                asLong(row[2]),
-                asLong(row[3]),
-                asBigDecimal(row[4]))).orElseGet(() -> new WeightedAverage(BigDecimal.ZERO, BigDecimal.ZERO, 0L, 0L,
-                BigDecimal.ZERO));
+    /**
+     * Every gradeable item of the student inside the group, ordered as the guardian reads them:
+     * assessments first by id, then activities by due date and id. The order lives here and not in
+     * SQL so the statement stays portable across the local MySQL and the PostgreSQL of production.
+     */
+    default List<GradeItemRow> gradeItemRowsOf(Long estudianteId, Long grupoId) {
+        return findGradeItemRows(estudianteId, grupoId).stream()
+                .map(row -> new GradeItemRow(asLong(row[0]), (String) row[1], asLong(row[2]), (String) row[3],
+                        (String) row[4], (int) asLong(row[5]), asNullableBigDecimal(row[6]),
+                        row[7] == null ? null : asLong(row[7]), asLocalDate(row[8]),
+                        row[9] == null ? null : (int) asLong(row[9]), (String) row[10]))
+                .sorted(Comparator
+                        .comparingInt((GradeItemRow item) -> "EVALUACION".equals(item.origin()) ? 0 : 1)
+                        .thenComparing(GradeItemRow::dueDate,
+                                Comparator.nullsLast(Comparator.<LocalDate>naturalOrder()))
+                        .thenComparing(GradeItemRow::itemId))
+                .toList();
     }
 
     /** The attendance counters of the student inside the group. */
@@ -153,6 +171,13 @@ public interface GuardianProfileReadRepository extends Repository<Enrollment, Lo
     private static BigDecimal asBigDecimal(Object value) {
         if (value == null) {
             return BigDecimal.ZERO;
+        }
+        return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
+    }
+
+    private static BigDecimal asNullableBigDecimal(Object value) {
+        if (value == null) {
+            return null;
         }
         return value instanceof BigDecimal decimal ? decimal : new BigDecimal(value.toString());
     }
