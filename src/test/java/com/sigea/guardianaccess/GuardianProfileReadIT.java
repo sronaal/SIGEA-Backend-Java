@@ -12,29 +12,31 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.GradeOrigin;
+import com.sigea.academic.repository.AcademicGroupRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.assessments.Assessment;
-import com.sigea.assessments.AssessmentRepository;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.ActivityItem;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.AttendanceTotals;
-import com.sigea.guardianaccess.GuardianProfileReadRepository.WeightedAverage;
-import com.sigea.grades.GradeRepository;
-import com.sigea.guardians.GuardianRepository;
-import com.sigea.guardians.GuardianStudentRepository;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.ActivityItem;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.AttendanceTotals;
+import com.sigea.guardianaccess.repository.GuardianProfileReadRepository.GradeItemRow;
+import com.sigea.grades.repository.GradeRepository;
+import com.sigea.guardians.repository.GuardianRepository;
+import com.sigea.guardians.repository.GuardianStudentRepository;
 import com.sigea.students.DocumentType;
-import com.sigea.students.StudentRepository;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.students.repository.StudentRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.AuthFixture;
 
@@ -105,7 +107,7 @@ class GuardianProfileReadIT {
     }
 
     @Test
-    void weightedAverageAggregatesRealRows() {
+    void theItemRowsCarryTheAssessmentsAndTheirGrades() {
         AuthFixture.StudentFixture student = authFixture().student(DocumentType.CEDULA_CIUDADANIA);
         AcademicFixture academic = academicFixture();
         AcademicGroup group = academic.group("8", "A", 2026);
@@ -116,17 +118,18 @@ class GuardianProfileReadIT {
         academic.grade(first, student.student(), new BigDecimal("4.0"));
         academic.grade(second, student.student(), new BigDecimal("5.0"));
 
-        WeightedAverage weighted = readRepository.weightedAverage(student.student().getId(), group.getId());
+        List<GradeItemRow> items = readRepository.gradeItemRowsOf(student.student().getId(), group.getId());
 
-        assertThat(weighted.weightedSum()).isEqualByComparingTo("440.0");
-        assertThat(weighted.ponderationSum()).isEqualByComparingTo("100");
-        assertThat(weighted.gradedCount()).isEqualTo(2);
-        assertThat(weighted.requiredCount()).isEqualTo(2);
-        assertThat(weighted.totalPonderation()).isEqualByComparingTo("100");
+        assertThat(items).hasSize(2);
+        assertThat(items).extracting(GradeItemRow::origin).containsOnly(GradeOrigin.EVALUACION.name());
+        assertThat(items).extracting(GradeItemRow::label).containsExactly("Parcial", "Trabajo");
+        assertThat(items).extracting(GradeItemRow::weight).containsExactly(60, 40);
+        assertThat(items).extracting(GradeItemRow::grade).containsExactly(new BigDecimal("4.0"),
+                new BigDecimal("5.0"));
     }
 
     @Test
-    void ungradedAssessmentsAreExcludedFromTheWeightedAverage() {
+    void theUngradedAssessmentIsReturnedWithANullGrade() {
         AuthFixture.StudentFixture student = authFixture().student(DocumentType.CEDULA_CIUDADANIA);
         AcademicFixture academic = academicFixture();
         AcademicGroup group = academic.group("8", "A", 2026);
@@ -136,17 +139,14 @@ class GuardianProfileReadIT {
         academic.assessment(assignment, "Trabajo pendiente", 40, 2, true);
         academic.grade(graded, student.student(), new BigDecimal("4.0"));
 
-        WeightedAverage weighted = readRepository.weightedAverage(student.student().getId(), group.getId());
+        List<GradeItemRow> items = readRepository.gradeItemRowsOf(student.student().getId(), group.getId());
 
-        assertThat(weighted.weightedSum()).isEqualByComparingTo("240.0");
-        assertThat(weighted.ponderationSum()).isEqualByComparingTo("60");
-        assertThat(weighted.gradedCount()).isEqualTo(1);
-        assertThat(weighted.requiredCount()).isEqualTo(2);
-        assertThat(weighted.totalPonderation()).isEqualByComparingTo("100");
+        assertThat(items).hasSize(2);
+        assertThat(items).extracting(GradeItemRow::grade).containsExactly(new BigDecimal("4.0"), null);
     }
 
     @Test
-    void inactiveAssessmentsDoNotCountAsRequired() {
+    void inactiveAssessmentsAreNotReturned() {
         AuthFixture.StudentFixture student = authFixture().student(DocumentType.CEDULA_CIUDADANIA);
         AcademicFixture academic = academicFixture();
         AcademicGroup group = academic.group("8", "A", 2026);
@@ -156,10 +156,33 @@ class GuardianProfileReadIT {
         academic.assessment(assignment, "Evaluacion anulada", 30, 2, false);
         academic.grade(active, student.student(), new BigDecimal("4.0"));
 
-        WeightedAverage weighted = readRepository.weightedAverage(student.student().getId(), group.getId());
+        List<GradeItemRow> items = readRepository.gradeItemRowsOf(student.student().getId(), group.getId());
 
-        assertThat(weighted.requiredCount()).isEqualTo(1);
-        assertThat(weighted.totalPonderation()).isEqualByComparingTo("100");
+        assertThat(items).hasSize(1);
+        assertThat(items.getFirst().label()).isEqualTo("Parcial");
+    }
+
+    @Test
+    void theItemRowsIncludeThePublishedWeightedActivities() {
+        AuthFixture.StudentFixture student = authFixture().student(DocumentType.CEDULA_CIUDADANIA);
+        AcademicFixture academic = academicFixture();
+        AcademicGroup group = academic.group("8", "A", 2026);
+        TeacherAssignment assignment = academic.assignment(group, academic.subject("Matematicas"));
+        academic.enrollment(student.student(), group, 2, EnrollmentStatus.ACTIVA);
+        academic.activity(assignment, "Tarea sin peso", LocalDate.of(2026, 5, 1), ActivityStatus.PUBLICADA);
+        academic.activity(assignment, "Borrador ponderado", LocalDate.of(2026, 5, 2), ActivityStatus.BORRADOR, 30);
+        academic.activity(assignment, "Taller publicado", LocalDate.of(2026, 5, 3), ActivityStatus.PUBLICADA, 40);
+
+        List<GradeItemRow> items = readRepository.gradeItemRowsOf(student.student().getId(), group.getId());
+
+        assertThat(items).hasSize(1);
+        GradeItemRow activity = items.getFirst();
+        assertThat(activity.origin()).isEqualTo(GradeOrigin.ACTIVIDAD.name());
+        assertThat(activity.label()).isEqualTo("Taller publicado");
+        assertThat(activity.weight()).isEqualTo(40);
+        assertThat(activity.dueDate()).isEqualTo(LocalDate.of(2026, 5, 3));
+        assertThat(activity.grade()).isNull();
+        assertThat(activity.submissionId()).isNull();
     }
 
     @Test

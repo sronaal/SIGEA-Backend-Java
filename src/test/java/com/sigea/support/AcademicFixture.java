@@ -7,28 +7,28 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
 import com.sigea.academic.Enrollment;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.activities.ActivityType;
 import com.sigea.assessments.Assessment;
-import com.sigea.assessments.AssessmentRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
 import com.sigea.attendance.Attendance;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
 import com.sigea.grades.Grade;
-import com.sigea.grades.GradeRepository;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.Student;
 import com.sigea.submissions.Submission;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 
 /**
  * Academic fixtures (group, subject, assignment, enrollment, assessment, grade, attendance,
@@ -125,6 +125,14 @@ public class AcademicFixture {
             ActivityStatus estado) {
         return activityRepository.save(new Activity(assignment, titulo, "Descripcion de la actividad",
                 fechaLimite, estado, ActivityType.TAREA));
+    }
+
+    /** An activity that consumes part of the shared 100 % weight budget of the assignment. */
+    public Activity activity(TeacherAssignment assignment, String titulo, LocalDate fechaLimite,
+            ActivityStatus estado, Integer ponderacion) {
+        Activity activity = activity(assignment, titulo, fechaLimite, estado);
+        activity.setPonderacion(ponderacion);
+        return activityRepository.save(activity);
     }
 
     public Submission submission(Activity activity, Student student, BigDecimal nota) {

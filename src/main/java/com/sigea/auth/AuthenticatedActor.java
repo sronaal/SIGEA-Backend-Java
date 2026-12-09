@@ -2,6 +2,8 @@ package com.sigea.auth;
 
 import org.springframework.security.oauth2.jwt.Jwt;
 
+import com.sigea.auth.service.JwtTokenService;
+
 /**
  * The actor of a request, resolved from the validated token and never from an identifier sent by
  * the client: the account id ({@code sub}), the scope of the role and, for a student, the linked

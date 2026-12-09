@@ -21,6 +21,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.sigea.auth.SessionToken;
 import com.sigea.common.exception.ApiException;
+import com.sigea.guardianaccess.controller.GuardianAccessController;
+import com.sigea.guardianaccess.service.GuardianAccessService;
 
 /**
  * MVC slice of the guardian portal: the mapping of the two public routes and the error contract

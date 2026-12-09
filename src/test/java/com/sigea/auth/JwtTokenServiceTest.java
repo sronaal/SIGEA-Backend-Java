@@ -1,5 +1,7 @@
 package com.sigea.auth;
 
+import com.sigea.auth.service.JwtTokenService;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.charset.StandardCharsets;

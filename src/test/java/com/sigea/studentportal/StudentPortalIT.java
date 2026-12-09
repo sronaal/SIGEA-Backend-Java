@@ -30,32 +30,32 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
 import com.sigea.activities.Activity;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.assessments.Assessment;
-import com.sigea.assessments.AssessmentRepository;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
-import com.sigea.auth.JwtTokenService;
-import com.sigea.grades.GradeRepository;
+import com.sigea.auth.service.JwtTokenService;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.submissions.Submission;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 
 /**
  * Wave 5: the student portal. The student sees its own academic read-model, always resolved from
@@ -255,6 +255,56 @@ class StudentPortalIT {
                 .andExpect(jsonPath("$.subjects[0].grades[1].assessment").value("Trabajo pendiente"))
                 .andExpect(jsonPath("$.subjects[0].grades[1].weight").value(40))
                 .andExpect(jsonPath("$.subjects[0].grades[1].grade").doesNotExist());
+    }
+
+    @Test
+    void theGradesOfAStudentWithWeightedActivitiesShowTheUnifiedAverageAndTheBreakdown() throws Exception {
+        Student ana = student("Ana", "Gomez", "ana.gomez@example.com");
+        AccountFixture anaAccount = users.student(ana);
+        AcademicGroup otherGroup = academic.group("10", "A", 2026);
+        Subject otherSubject = academic.subject("Fisica");
+        TeacherAssignment otherAssignment = academic.assignment(professor.user().getId(), otherGroup,
+                otherSubject);
+        academic.enrollment(ana, otherGroup, 1, EnrollmentStatus.ACTIVA);
+
+        Assessment assessment = academic.assessment(otherAssignment, "Parcial", 60, 1, true);
+        academic.grade(assessment, ana, new BigDecimal("4.0"));
+        // Overdue and never delivered: the shared rule counts it as a resolved zero.
+        academic.activity(otherAssignment, "Taller vencido", LocalDate.of(2026, 5, 1),
+                ActivityStatus.PUBLICADA, 40);
+
+        mockMvc.perform(get("/api/v1/students/me/grades")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(anaAccount, ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.generalAverage").value(2.4))
+                .andExpect(jsonPath("$.averageStatus").value("DEFINITIVE"))
+                .andExpect(jsonPath("$.subjects.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].subject").value(otherSubject.getNombre()))
+                .andExpect(jsonPath("$.subjects[0].average").value(2.4))
+                .andExpect(jsonPath("$.subjects[0].averageStatus").value("DEFINITIVE"))
+                .andExpect(jsonPath("$.subjects[0].grades.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].activities.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].activities[0].activity").value("Taller vencido"))
+                .andExpect(jsonPath("$.subjects[0].activities[0].type").value("TAREA"))
+                .andExpect(jsonPath("$.subjects[0].activities[0].weight").value(40))
+                .andExpect(jsonPath("$.subjects[0].activities[0].grade").doesNotExist())
+                .andExpect(jsonPath("$.subjects[0].activities[0].submissionStatus").value("PENDIENTE"))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin.length()").value(2))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin[0].origin").value("EVALUACION"))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin[0].average").value(4.0))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin[0].weight").value(60))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin[1].origin").value("ACTIVIDAD"))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin[1].average").value(0.0))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byOrigin[1].weight").value(40))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byType.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].breakdown.byType[0].type").value("TAREA"));
+
+        // The dashboard reads the same rule: one number, never two.
+        mockMvc.perform(get("/api/v1/students/me/dashboard")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(anaAccount, ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.metrics.generalAverage").value(2.4))
+                .andExpect(jsonPath("$.metrics.averageStatus").value("DEFINITIVE"));
     }
 
     @Test

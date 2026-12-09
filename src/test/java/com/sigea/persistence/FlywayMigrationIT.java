@@ -82,6 +82,7 @@ class FlywayMigrationIT {
                         "acudientes",
                         "estudiantes_acudientes",
                         "codigos_otp",
+                        "refresh_tokens",
                         "grupos_academicos",
                         "asignaturas",
                         "matriculas",

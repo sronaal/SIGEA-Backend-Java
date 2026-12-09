@@ -216,27 +216,62 @@ src/main/java/com/sigea
 ├── activities/        Actividades y entregas
 ├── assessments/       Evaluaciones y ponderaciones
 ├── attendance/        Asistencia
+├── files/             Almacenamiento y descarga de archivos
 ├── grades/            Calificaciones
 ├── guardianaccess/    OTP y sesión de solo lectura
+├── guardians/         Vínculo acudiente–estudiante
 ├── studentportal/     Read-model del estudiante
 ├── teacherworkspace/  Read-model y escritura del docente
 ├── students/          Estudiantes y matrículas
 ├── users/             Cuentas y roles
 ├── security/          Default-deny, CORS y JWT
-└── config/            OpenAPI y configuración transversal
+├── config/            OpenAPI y configuración transversal
+└── common/            Excepciones, errores y envío de OTP
 
-src/main/resources/db/migration   Esquema (V1–V6)
-src/main/resources/db/seed        Semilla local (V900–V903)
+src/main/resources/db/migration           Esquema MySQL (V1–V8) — perfil `local`
+src/main/resources/db/migration-postgres  Esquema PostgreSQL (V1–V8) — perfil `prod`
+src/main/resources/db/seed                Semilla local (V900–V903)
 ```
+
+### Convención de paquetes
+
+Cada funcionalidad se organiza en capas dentro de su propio paquete:
+
+```text
+com.sigea.<funcionalidad>/
+├── repository/   Spring Data y repositorios de lectura
+├── service/      Lógica de negocio
+├── controller/   Endpoints REST
+└── dto/          Requests y responses
+```
+
+Las entidades y los enums viven en la raíz del paquete de la funcionalidad. Un commit de
+reestructuración mueve clases y actualiza imports: nunca mezcla lógica con un movimiento.
+
+`common/`, `config/` y `security/` son transversales, no funcionalidades del dominio, por eso no
+tienen esas capas. `common/` agrupa por concernimiento: `exception/`, `mail/` y `response/`.
+
+El contrato HTTP público está congelado en `src/test/resources/openapi-contract.txt` y lo
+valida `OpenApiContractIT`: reubicar un handler entre controllers no puede cambiar ni una ruta.
 
 ## Migraciones
 
-- `V1`–`V6`: esquema de autenticación, académico, calificaciones, actividades, usuarios y nombres
-  de docentes.
+- `V1`–`V8`: esquema MySQL del perfil `local` — autenticación, académico, calificaciones,
+  actividades, usuarios, nombres de docentes, tipo/ponderación e infraestructura de archivos.
+- `V1`–`V8` en `db/migration-postgres`: el mismo esquema en dialecto PostgreSQL para el perfil
+  `prod`. Son ficheros paralelos: las migraciones MySQL ya aplicadas no se tocan.
 - `V900`–`V903`: semilla exclusiva del perfil `local`.
 
 Las migraciones aplicadas son inmutables: un cambio nuevo se agrega con otra versión. Flyway
 valida el checksum al arrancar.
+
+Las dos ramas avanzan juntas y hay dos pruebas que lo exigen:
+
+- `PostgresSchemaIT` aplica `db/migration-postgres` sobre un PostgreSQL real (Testcontainers) y
+  arranca el contexto con `ddl-auto=validate`: si una entidad no encaja con el esquema de
+  producción, la prueba falla.
+- `MigrationParityTest` compara las versiones Flyway de ambos árboles: una migración agregada a
+  uno solo rompe la prueba. Compara versiones, no nombres de archivo.
 
 ## Seguridad
 

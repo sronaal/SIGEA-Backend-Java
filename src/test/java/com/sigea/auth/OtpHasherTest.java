@@ -1,5 +1,7 @@
 package com.sigea.auth;
 
+import com.sigea.auth.service.OtpHasher;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;

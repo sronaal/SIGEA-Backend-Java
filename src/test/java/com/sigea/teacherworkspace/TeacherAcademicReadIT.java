@@ -1,5 +1,6 @@
 package com.sigea.teacherworkspace;
 
+import static org.hamcrest.Matchers.closeTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -27,26 +28,27 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
-import com.sigea.assessments.AssessmentRepository;
-import com.sigea.auth.JwtTokenService;
-import com.sigea.grades.GradeRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
+import com.sigea.auth.service.JwtTokenService;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 
 /**
  * Wave 5: the academic read-models of the teacher workspace. The professor reads the activities,
@@ -94,6 +96,9 @@ class TeacherAcademicReadIT {
     @Autowired
     private ActivityRepository activityRepository;
 
+    @Autowired
+    private SubmissionRepository submissionRepository;
+
     private AcademicFixture academic;
     private UserFixture users;
 
@@ -109,7 +114,8 @@ class TeacherAcademicReadIT {
     @BeforeEach
     void setUp() {
         academic = new AcademicFixture(academicGroupRepository, subjectRepository, teacherAssignmentRepository,
-                enrollmentRepository, assessmentRepository, gradeRepository, null, activityRepository, null);
+                enrollmentRepository, assessmentRepository, gradeRepository, null, activityRepository,
+                submissionRepository);
         users = new UserFixture(userAccountRepository, passwordEncoder);
         givenWorld();
     }
@@ -246,6 +252,122 @@ class TeacherAcademicReadIT {
                 .andExpect(jsonPath("$.records[1].grade").value(4.5));
     }
 
+    // ---------------------------------------------------------------- gradebook
+
+    @Test
+    void theProfessorReadsTheUnifiedGradebookOfTheAssignment() throws Exception {
+        var parcial = academic.assessment(ownAssignment, "Parcial 1", 60, 1, true);
+        // Neither the inactive assessment nor the activity without a weight is a column.
+        academic.assessment(ownAssignment, "Parcial retirado", 30, 1, false);
+        academic.activity(ownAssignment, "Sin ponderar", LocalDate.of(2026, 5, 11), ActivityStatus.PUBLICADA);
+        var taller = academic.activity(ownAssignment, "Taller de repaso", LocalDate.of(2026, 5, 12),
+                ActivityStatus.PUBLICADA, 40);
+
+        academic.grade(parcial, ana, new BigDecimal("4.5"));
+        // The retired student keeps a grade but is not part of the group any more.
+        academic.grade(parcial, retired, new BigDecimal("5.0"));
+        academic.submission(taller, ana, new BigDecimal("4.0"));
+        academic.submission(taller, luis, null);
+
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/gradebook")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.assignment.id").value(ownAssignment.getId()))
+                .andExpect(jsonPath("$.assignment.subject").value(ownAssignment.getSubject().getNombre()))
+                // Columns: the active assessment first, then the weighted activity.
+                .andExpect(jsonPath("$.columns.length()").value(2))
+                .andExpect(jsonPath("$.columns[0].label").value("Parcial 1"))
+                .andExpect(jsonPath("$.columns[0].origin").value("EVALUACION"))
+                .andExpect(jsonPath("$.columns[0].weight").value(60))
+                .andExpect(jsonPath("$.columns[0].kind").value(nullValue()))
+                .andExpect(jsonPath("$.columns[1].label").value("Taller de repaso"))
+                .andExpect(jsonPath("$.columns[1].origin").value("ACTIVIDAD"))
+                .andExpect(jsonPath("$.columns[1].weight").value(40))
+                .andExpect(jsonPath("$.columns[1].kind").value("TAREA"))
+                // Rows: the two active students ordered by last name, the retired one excluded.
+                .andExpect(jsonPath("$.rows.length()").value(2))
+                .andExpect(jsonPath("$.rows[0].studentId").value(luis.getId()))
+                .andExpect(jsonPath("$.rows[1].studentId").value(ana.getId()))
+                // Luis delivered the activity but has no grade anywhere: nothing is computable.
+                .andExpect(jsonPath("$.rows[0].average").value(nullValue()))
+                .andExpect(jsonPath("$.rows[0].averageStatus").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.rows[0].cells[0].grade").value(nullValue()))
+                .andExpect(jsonPath("$.rows[0].cells[0].submissionStatus").value(nullValue()))
+                .andExpect(jsonPath("$.rows[0].cells[1].grade").value(nullValue()))
+                .andExpect(jsonPath("$.rows[0].cells[1].submissionStatus").value("ENTREGADA"))
+                .andExpect(jsonPath("$.rows[0].cells[1].submissionId").isNumber())
+                // Ana: 4.5 * 60 + 4.0 * 40 = 430 over 100, both items resolved.
+                .andExpect(jsonPath("$.rows[1].cells[0].grade").value(4.5))
+                .andExpect(jsonPath("$.rows[1].cells[0].submissionStatus").value(nullValue()))
+                .andExpect(jsonPath("$.rows[1].cells[1].grade").value(4.0))
+                .andExpect(jsonPath("$.rows[1].cells[1].submissionStatus").value("CALIFICADA"))
+                .andExpect(jsonPath("$.rows[1].average").value(closeTo(4.3, 0.001)))
+                .andExpect(jsonPath("$.rows[1].averageStatus").value("DEFINITIVE"))
+                // The class totals add up every resolved cell of every row.
+                .andExpect(jsonPath("$.totals.weightedSum").value(closeTo(430.0, 0.001)))
+                .andExpect(jsonPath("$.totals.weightSum").value(100))
+                .andExpect(jsonPath("$.totals.average").value(closeTo(4.3, 0.001)))
+                .andExpect(jsonPath("$.totals.averageStatus").value("PROVISIONAL"));
+    }
+
+    @Test
+    void anOverdueActivityWithoutDeliveryCountsAsZeroInTheGradebook() throws Exception {
+        var parcial = academic.assessment(ownAssignment, "Parcial 1", 80, 1, true);
+        academic.activity(ownAssignment, "Taller vencido", LocalDate.of(2026, 5, 1),
+                ActivityStatus.PUBLICADA, 20);
+        academic.grade(parcial, ana, new BigDecimal("4.0"));
+
+        // Ana never delivered the overdue activity: it counts as 0 and the average is definitive.
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/gradebook")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows.length()").value(2))
+                .andExpect(jsonPath("$.rows[1].studentId").value(ana.getId()))
+                .andExpect(jsonPath("$.rows[1].cells[1].submissionStatus").value("PENDIENTE"))
+                .andExpect(jsonPath("$.rows[1].cells[1].grade").value(nullValue()))
+                .andExpect(jsonPath("$.rows[1].average").value(closeTo(3.2, 0.001)))
+                .andExpect(jsonPath("$.rows[1].averageStatus").value("DEFINITIVE"))
+                // Luis never delivered either: the overdue activity is a resolved 0 and his
+                // provisional average over that single weight is 0.0.
+                .andExpect(jsonPath("$.rows[0].average").value(closeTo(0.0, 0.001)))
+                .andExpect(jsonPath("$.rows[0].averageStatus").value("PROVISIONAL"));
+    }
+
+    @Test
+    void theRosterAverageIncludesTheWeightedActivitiesOfTheAssignment() throws Exception {
+        var parcial = academic.assessment(ownAssignment, "Parcial 1", 80, 1, true);
+        academic.activity(ownAssignment, "Taller vencido", LocalDate.of(2026, 5, 1),
+                ActivityStatus.PUBLICADA, 20);
+        academic.grade(parcial, ana, new BigDecimal("4.0"));
+
+        // The roster and the gradebook share the same rule: the overdue activity without a
+        // delivery is a resolved 0, so Ana lands on 3.2 and the average is definitive.
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/students")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.students[1].id").value(ana.getId()))
+                .andExpect(jsonPath("$.students[1].average").value(closeTo(3.2, 0.001)))
+                .andExpect(jsonPath("$.students[1].averageStatus").value("DEFINITIVE"))
+                .andExpect(jsonPath("$.students[0].average").value(closeTo(0.0, 0.001)))
+                .andExpect(jsonPath("$.students[0].averageStatus").value("PROVISIONAL"));
+    }
+
+    @Test
+    void anAssignmentWithoutWeightedColumnsHasAnEmptyGradebookGrid() throws Exception {
+        mockMvc.perform(get("/api/v1/assignments/" + ownAssignment.getId() + "/gradebook")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(professor)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.columns.length()").value(0))
+                .andExpect(jsonPath("$.rows.length()").value(2))
+                .andExpect(jsonPath("$.rows[0].cells.length()").value(0))
+                .andExpect(jsonPath("$.rows[0].average").value(nullValue()))
+                .andExpect(jsonPath("$.rows[0].averageStatus").value("UNAVAILABLE"))
+                .andExpect(jsonPath("$.totals.weightedSum").value(nullValue()))
+                .andExpect(jsonPath("$.totals.weightSum").value(0))
+                .andExpect(jsonPath("$.totals.average").value(nullValue()))
+                .andExpect(jsonPath("$.totals.averageStatus").value("UNAVAILABLE"));
+    }
+
     // -------------------------------------------------------------------- 404s
 
     @Test
@@ -254,6 +376,8 @@ class TeacherAcademicReadIT {
         expectAssignmentNotFound(999999L, "/activities");
         expectAssignmentNotFound(foreignAssignment.getId(), "/assessments");
         expectAssignmentNotFound(999999L, "/assessments");
+        expectAssignmentNotFound(foreignAssignment.getId(), "/gradebook");
+        expectAssignmentNotFound(999999L, "/gradebook");
     }
 
     @Test
@@ -272,6 +396,7 @@ class TeacherAcademicReadIT {
 
         expectForbidden("/api/v1/assignments/" + ownAssignment.getId() + "/activities");
         expectForbidden("/api/v1/assignments/" + ownAssignment.getId() + "/assessments");
+        expectForbidden("/api/v1/assignments/" + ownAssignment.getId() + "/gradebook");
         expectForbidden("/api/v1/assessments/" + assessment.getId() + "/grades");
     }
 

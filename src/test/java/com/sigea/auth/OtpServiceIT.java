@@ -1,5 +1,9 @@
 package com.sigea.auth;
 
+import com.sigea.auth.repository.OtpChallengeRepository;
+import com.sigea.auth.service.OtpHasher;
+import com.sigea.auth.service.OtpService;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
@@ -12,10 +16,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import com.sigea.common.mail.RecordingOtpMailSender;
 import com.sigea.guardians.ActiveGuardianRelationship;
-import com.sigea.guardians.GuardianRepository;
-import com.sigea.guardians.GuardianStudentRepository;
+import com.sigea.guardians.repository.GuardianRepository;
+import com.sigea.guardians.repository.GuardianStudentRepository;
 import com.sigea.students.DocumentType;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.support.AuthFixture;
 
 /**

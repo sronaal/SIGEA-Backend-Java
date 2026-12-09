@@ -2,6 +2,7 @@ package com.sigea.guardianaccess;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
+import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -26,27 +27,27 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
-import com.sigea.activities.ActivityRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
+import com.sigea.activities.repository.ActivityRepository;
 import com.sigea.activities.ActivityStatus;
 import com.sigea.assessments.Assessment;
-import com.sigea.assessments.AssessmentRepository;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
-import com.sigea.auth.JwtTokenService;
+import com.sigea.auth.service.JwtTokenService;
 import com.sigea.common.mail.RecordingOtpMailSender;
 import com.sigea.guardians.GuardianStudentLink;
-import com.sigea.guardians.GuardianStudentRepository;
-import com.sigea.guardians.GuardianRepository;
-import com.sigea.grades.GradeRepository;
+import com.sigea.guardians.repository.GuardianStudentRepository;
+import com.sigea.guardians.repository.GuardianRepository;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.DocumentType;
-import com.sigea.students.StudentRepository;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.students.repository.StudentRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.AuthFixture;
 
@@ -253,6 +254,13 @@ class GuardianAccessIT {
                 .andExpect(jsonPath("$.metrics.attendanceStatus").value("AVAILABLE"))
                 .andExpect(jsonPath("$.activities.length()").value(1))
                 .andExpect(jsonPath("$.activities[0].status").value("PENDIENTE"))
+                .andExpect(jsonPath("$.subjects.length()").value(1))
+                .andExpect(jsonPath("$.subjects[0].subject").value(startsWith("Matematicas")))
+                .andExpect(jsonPath("$.subjects[0].average").value(4.4))
+                .andExpect(jsonPath("$.subjects[0].averageStatus").value("DEFINITIVE"))
+                .andExpect(jsonPath("$.subjects[0].grades.length()").value(2))
+                .andExpect(jsonPath("$.subjects[0].grades[0].origin").value("EVALUACION"))
+                .andExpect(jsonPath("$.subjects[0].grades[0].submissionStatus").value(nullValue()))
                 .andExpect(jsonPath("$.session.expiresAt").isNotEmpty());
     }
 

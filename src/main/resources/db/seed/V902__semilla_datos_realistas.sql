@@ -1,16 +1,6 @@
--- V902: realistic local seed data (profile `local` only).
--- Every record is fictitious but plausible: teachers, groups, subjects, students, guardians,
--- enrollments, teaching assignments, assessments, grades, attendance, activities and deliveries.
--- This migration extends V900 and V901 without modifying them; V900/V901 stay immutable because
--- their checksums are already recorded in existing local databases.
--- The password of every account is `Sigea#2026` (same BCrypt hash as V901).
--- IDs are explicit and stable; `creado_en` / `actualizado_en` have no database default, so every
--- INSERT provides its timestamps. Historical rows keep 2026 dates coherent with the school year
--- (period 4 is in progress on 2026-10-19); operational rows use NOW(6).
 
--- ---------------------------------------------------------------------------------------------
--- Teachers: update the existing teacher account and add two more.
--- ---------------------------------------------------------------------------------------------
+
+
 UPDATE usuarios SET nombres = 'Andrés', apellidos = 'Rodríguez' WHERE id = 2;
 
 INSERT INTO usuarios (id, correo, nombres, apellidos, password_hash, rol, estado, estudiante_id, creado_en, actualizado_en, ultimo_acceso_en) VALUES

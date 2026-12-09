@@ -17,7 +17,6 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
-    # Prod-safe by default: the local seed (db/seed) is only added by the `local` profile.
     locations: classpath:db/migration
   servlet:
     multipart:
@@ -64,8 +63,11 @@ sigea:
     issuer: ${SIGEA_JWT_ISSUER:sigea}
     # Short-lived guardian session (15 minutes); there is no refresh token.
     expiration-ms: ${GUARDIAN_JWT_EXPIRATION_MS:900000}
-    # Session of the application (student or teacher), one hour long; there is no refresh token.
+    # Session of the application (student or teacher), one hour long; it is renewed with the
+    # refresh token, so the user is never logged out while the session can be refreshed.
     user-expiration-ms: ${JWT_EXPIRATION_MS:3600000}
+    # Lifetime of the opaque refresh token (seven days). It is rotated on every use.
+    refresh-expiration-ms: ${REFRESH_JWT_EXPIRATION_MS:604800000}
   auth:
     # Credential login policy: the failed attempts of an account are bounded.
     max-attempts: ${LOGIN_MAX_ATTEMPTS:5}

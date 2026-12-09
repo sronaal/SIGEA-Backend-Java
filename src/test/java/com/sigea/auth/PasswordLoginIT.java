@@ -1,5 +1,8 @@
 package com.sigea.auth;
 
+import com.sigea.auth.service.JwtTokenService;
+import com.sigea.auth.service.PasswordPolicy;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,11 +25,11 @@ import org.springframework.test.web.servlet.MvcResult;
 
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 import com.sigea.users.UserRole;
 import com.sigea.users.UserStatus;
 

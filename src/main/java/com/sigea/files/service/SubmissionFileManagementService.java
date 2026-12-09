@@ -1,5 +1,6 @@
 package com.sigea.files.service;
 
+import com.sigea.academic.service.TeacherAssignmentGuard;
 import com.sigea.common.exception.ApiException;
 import com.sigea.files.FileEntity;
 import com.sigea.files.SubmissionFile;
@@ -9,8 +10,7 @@ import com.sigea.files.repository.FileRepository;
 import com.sigea.files.repository.SubmissionFileRepository;
 import com.sigea.submissions.Submission;
 import com.sigea.submissions.SubmissionErrorCodes;
-import com.sigea.submissions.SubmissionRepository;
-import com.sigea.teacherworkspace.TeacherAssignmentGuard;
+import com.sigea.submissions.repository.SubmissionRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

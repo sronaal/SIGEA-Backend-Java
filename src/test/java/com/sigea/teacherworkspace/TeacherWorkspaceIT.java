@@ -24,28 +24,28 @@ import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.test.web.servlet.MockMvc;
 
 import com.sigea.academic.AcademicGroup;
-import com.sigea.academic.AcademicGroupRepository;
-import com.sigea.academic.EnrollmentRepository;
+import com.sigea.academic.repository.AcademicGroupRepository;
+import com.sigea.academic.repository.EnrollmentRepository;
 import com.sigea.academic.EnrollmentStatus;
 import com.sigea.academic.Subject;
-import com.sigea.academic.SubjectRepository;
+import com.sigea.academic.repository.SubjectRepository;
 import com.sigea.academic.TeacherAssignment;
-import com.sigea.academic.TeacherAssignmentRepository;
-import com.sigea.attendance.AttendanceRepository;
+import com.sigea.academic.repository.TeacherAssignmentRepository;
+import com.sigea.attendance.repository.AttendanceRepository;
 import com.sigea.attendance.AttendanceStatus;
-import com.sigea.activities.ActivityRepository;
-import com.sigea.assessments.AssessmentRepository;
-import com.sigea.auth.JwtTokenService;
-import com.sigea.grades.GradeRepository;
+import com.sigea.activities.repository.ActivityRepository;
+import com.sigea.assessments.repository.AssessmentRepository;
+import com.sigea.auth.service.JwtTokenService;
+import com.sigea.grades.repository.GradeRepository;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
-import com.sigea.submissions.SubmissionRepository;
+import com.sigea.submissions.repository.SubmissionRepository;
 import com.sigea.support.AcademicFixture;
 import com.sigea.support.UserFixture;
 import com.sigea.support.UserFixture.AccountFixture;
-import com.sigea.users.UserAccountRepository;
+import com.sigea.users.repository.UserAccountRepository;
 
 /**
  * Wave 2: the classroom of the teacher. The professor sees only its own teaching assignments and

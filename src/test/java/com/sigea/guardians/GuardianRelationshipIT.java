@@ -10,9 +10,12 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.sigea.guardians.repository.GuardianRepository;
+import com.sigea.guardians.repository.GuardianStudentRepository;
+import com.sigea.guardians.service.GuardianRelationshipService;
 import com.sigea.students.DocumentType;
 import com.sigea.students.Student;
-import com.sigea.students.StudentRepository;
+import com.sigea.students.repository.StudentRepository;
 import com.sigea.students.StudentStatus;
 import com.sigea.support.AuthFixture;
 
