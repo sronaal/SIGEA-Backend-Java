@@ -16,6 +16,7 @@ import com.sigea.auth.SessionToken;
 import com.sigea.auth.dto.AuthResponse;
 import com.sigea.auth.dto.AuthUserView;
 import com.sigea.auth.dto.LoginRequest;
+import com.sigea.auth.dto.RefreshRequest;
 import com.sigea.auth.dto.SessionIdentity;
 import com.sigea.common.exception.ApiException;
 import com.sigea.students.Student;
@@ -43,16 +44,19 @@ public class PasswordAuthService {
     private final PasswordPolicy passwordPolicy;
     private final LoginAttemptService attemptService;
     private final JwtTokenService tokenService;
+    private final RefreshTokenService refreshTokenService;
     /** A hash of a random value, used to spend the same time on an unknown account. */
     private final String unknownAccountHash;
 
     public PasswordAuthService(UserAccountRepository accountRepository, PasswordEncoder passwordEncoder,
-            PasswordPolicy passwordPolicy, LoginAttemptService attemptService, JwtTokenService tokenService) {
+            PasswordPolicy passwordPolicy, LoginAttemptService attemptService, JwtTokenService tokenService,
+            RefreshTokenService refreshTokenService) {
         this.accountRepository = accountRepository;
         this.passwordEncoder = passwordEncoder;
         this.passwordPolicy = passwordPolicy;
         this.attemptService = attemptService;
         this.tokenService = tokenService;
+        this.refreshTokenService = refreshTokenService;
         this.unknownAccountHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -93,8 +97,37 @@ public class PasswordAuthService {
 
         String scope = scopeOf(user.getRol());
         SessionToken session = tokenService.mintUserSession(user.getId(), studentIdOf(user), scope);
+        RefreshTokenService.Issued refresh = refreshTokenService.issue(user.getId());
         return new AuthResponse(session.value(), AuthResponse.BEARER, scope, user.getRol().name(),
-                session.expiresAt(), viewOf(user));
+                session.expiresAt(), refresh.token(), refresh.expiresAt(), viewOf(user));
+    }
+
+    /**
+     * Exchanges a valid refresh token for a fresh access token and a rotated refresh token. The
+     * account behind the token is re-read, so an account deactivated after the login cannot keep
+     * renewing its session.
+     *
+     * @throws ApiException a 401 {@code INVALID_REFRESH_TOKEN} when the token is unknown, revoked
+     *         or expired, and the generic 401 when the account is no longer active
+     */
+    @Transactional
+    public AuthResponse refresh(RefreshRequest request) {
+        Long usuarioId = refreshTokenService.consume(request.refreshToken());
+        UserAccount user = accountRepository.findById(usuarioId)
+                .filter(account -> account.getEstado() == UserStatus.ACTIVO)
+                .orElseThrow(this::invalidCredentials);
+
+        String scope = scopeOf(user.getRol());
+        SessionToken session = tokenService.mintUserSession(user.getId(), studentIdOf(user), scope);
+        RefreshTokenService.Issued refresh = refreshTokenService.issue(user.getId());
+        return new AuthResponse(session.value(), AuthResponse.BEARER, scope, user.getRol().name(),
+                session.expiresAt(), refresh.token(), refresh.expiresAt(), viewOf(user));
+    }
+
+    /** Revokes the presented refresh token. Idempotent: an unknown token is not an error. */
+    @Transactional
+    public void logout(RefreshRequest request) {
+        refreshTokenService.revoke(request.refreshToken());
     }
 
     /**

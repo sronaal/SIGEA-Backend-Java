@@ -39,6 +39,8 @@ public class SecurityConfig {
     private static final String GUARDIAN_PROFILE = "/api/v1/guardian-access/profile";
 
     private static final String LOGIN = "/api/v1/auth/login";
+    private static final String REFRESH = "/api/v1/auth/refresh";
+    private static final String LOGOUT = "/api/v1/auth/logout";
     private static final String SESSION_IDENTITY = "/api/v1/auth/me";
     private static final String FILE_CONTENT = "/api/v1/files/**";
 
@@ -58,8 +60,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(PUBLIC_PATHS).permitAll()
                         .requestMatchers(HttpMethod.POST, GUARDIAN_REQUEST, GUARDIAN_VERIFY).permitAll()
-                        // The login of the application is the only new public route.
-                        .requestMatchers(HttpMethod.POST, LOGIN).permitAll()
+                        // The login, the refresh and the logout are public: the last two carry
+                        // the refresh token that authenticates them, so no bearer token is needed.
+                        .requestMatchers(HttpMethod.POST, LOGIN, REFRESH, LOGOUT).permitAll()
                         .requestMatchers(HttpMethod.GET, SESSION_IDENTITY).hasAnyAuthority(STUDENT_SCOPE,
                                 TEACHER_SCOPE)
                         // Delivery attachments: both roles may reach the endpoint and the access

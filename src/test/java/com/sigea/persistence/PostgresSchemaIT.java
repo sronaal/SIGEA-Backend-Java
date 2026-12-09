@@ -64,7 +64,7 @@ class PostgresSchemaIT {
                         + "WHERE version IS NOT NULL AND success = true ORDER BY installed_rank",
                 String.class);
 
-        assertThat(applied).containsExactly("1", "2", "3", "4", "5", "6", "7", "8");
+        assertThat(applied).containsExactly("1", "2", "3", "4", "5", "6", "7", "8", "9");
     }
 
     /**
@@ -86,6 +86,7 @@ class PostgresSchemaIT {
                         "acudientes",
                         "estudiantes_acudientes",
                         "codigos_otp",
+                        "refresh_tokens",
                         "grupos_academicos",
                         "asignaturas",
                         "matriculas",

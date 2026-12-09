@@ -90,8 +90,9 @@ public class JwtTokenService {
      * Mints the session token of the application (student or teacher). The claims are minimal on
      * purpose: the account id ({@code sub}), the issuer, the issue and expiration instants, the
      * {@code scope} of the role and, only for a student, the student id ({@code sid}). No e-mail
-     * address, name, document, role in clear or hash ever travels inside the token, and there is
-     * no refresh token.
+     * address, name, document, role in clear or hash ever travels inside the token. The token is
+     * renewed through the opaque refresh token minted by {@code RefreshTokenService}, never by
+     * reusing the access token.
      *
      * @param usuarioId the account the session is bound to
      * @param estudianteId the linked student, or {@code null} for a teacher
